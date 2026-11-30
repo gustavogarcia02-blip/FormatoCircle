@@ -1,0 +1,2 @@
+/* Arranque de FormatoCircle */
+(function(){function start(){build();$('acts').hidden=true;if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('./sw.js').catch(function(e){console.warn('Service Worker:',e)});console.info('FormatoCircle listo. Herramientas cargadas:',Object.keys(H).length)}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start()})();
