@@ -1,8 +1,9 @@
-/* Arranque de FormatoCircle */
+/* Arranque de FormatoCircle (js/main.js) */
 (function () {
   'use strict';
 
   var ultimoArchivoCompartible = null;
+  var SOUND_KEY = 'fc_sound_enabled';
 
   function byId(id) {
     if (typeof window.$ === 'function') {
@@ -10,6 +11,28 @@
     }
     return document.getElementById(id);
   }
+
+  function isSoundEnabled() {
+    try {
+      var saved = localStorage.getItem(SOUND_KEY);
+      return saved === null ? true : saved === '1';
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function setSoundEnabled(enabled) {
+    try {
+      localStorage.setItem(SOUND_KEY, enabled ? '1' : '0');
+    } catch (e) {}
+    var btn = byId('soundBtn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+      btn.textContent = enabled ? 'Sonido: ON' : 'Sonido: OFF';
+    }
+  }
+
+  window.fcIsSoundEnabled = isSoundEnabled;
 
   /**
    * Intenta cargar un File en el flujo principal de FormatoCircle
@@ -60,7 +83,7 @@
     var btnNative = byId('btnShareNative');
     var btnWA = byId('btnShareWhatsApp');
     var btnGmail = byId('btnShareGmail');
-    if (!shareBar) return;
+    if (!shareBar || !blobOrFile) return;
 
     var nombre = nombreArchivo || (blobOrFile && blobOrFile.name) || 'archivo_convertido';
     var tipo = mimeType || (blobOrFile && blobOrFile.type) || 'application/octet-stream';
@@ -94,21 +117,27 @@
             if (e && e.name === 'AbortError') return;
           }
         }
-        // Respaldo si el navegador no admite compartir archivos directamente
+
+        if (navigator.share) {
+          try {
+            await navigator.share({
+              title: nombre,
+              text: 'Archivo "' + nombre + '" generado en FormatoCircle.'
+            });
+            return;
+          } catch (e2) {
+            if (e2 && e2.name === 'AbortError') return;
+          }
+        }
+
         var url = URL.createObjectURL(fileObj);
         var a = document.createElement('a');
         a.href = url;
         a.download = nombre;
         a.click();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-        if (navigator.share) {
-          try {
-            await navigator.share({
-              title: nombre,
-              text: 'Descargué "' + nombre + '" con FormatoCircle.'
-            });
-          } catch (e2) {}
-        }
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 2000);
       };
     }
   };
@@ -144,14 +173,25 @@
       var fileName = rawName ? decodeURIComponent(rawName) : 'archivo_compartido';
       var file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' });
       await tempCache.delete('/__shared_file__');
-      history.replaceState(null, '', './index.html');
+      history.replaceState(null, '', location.pathname || './index.html');
       cargarArchivoExterno(file);
     } catch (err) {
       console.warn('No se pudo recuperar el archivo compartido:', err);
     }
   }
 
+  function configurarBotonSonido() {
+    var btn = byId('soundBtn');
+    setSoundEnabled(isSoundEnabled());
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var next = !isSoundEnabled();
+      setSoundEnabled(next);
+    });
+  }
+
   function start() {
+    configurarBotonSonido();
     if (typeof window.build === 'function') window.build();
     var actsEl = byId('acts');
     if (actsEl) actsEl.hidden = true;
