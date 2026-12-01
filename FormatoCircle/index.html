@@ -7,7 +7,9 @@
   <meta name="description" content="Convierte, organiza y comparte PDF, imágenes, Word, Excel y ZIP desde tu navegador, celular o PC con FormatoCircle.">
   <meta name="keywords" content="convertidor de archivos, PDF a Word, Word a PDF, convertir imagen, ZIP, FormatoCircle, PWA">
   <meta name="theme-color" content="#2f6fde">
+  <link rel="canonical" href="https://formatocircle.vercel.app/">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://formatocircle.vercel.app/">
   <meta property="og:title" content="FormatoCircle | Convertidor y herramientas de archivos">
   <meta property="og:description" content="Convierte archivos al instante y compártelos por WhatsApp, Gmail o descárgalos en tu dispositivo.">
   <link rel="manifest" href="manifest.json">
@@ -17,7 +19,7 @@
 </head>
 <body>
   <header>
-    <h1><span class="logo"></span>FormatoCircle</h1>
+    <h1><span class="logo" aria-hidden="true"></span>FormatoCircle</h1>
     <div class="tools">
       <button class="pill" id="universalBtn" type="button">Convertidor</button>
       <button class="pill" id="install" hidden type="button">Instalar app</button>
@@ -48,7 +50,7 @@
       <p id="pd">Toca un sector del círculo o suelta un archivo para ver las herramientas.</p>
       <div class="acts" id="acts" hidden></div>
       <div class="status" id="st"></div>
-      <!-- Contenedor para botones rápidos: Compartir (WhatsApp / Gmail / Nativo) y Descarga APK/PC -->
+      <!-- Contenedor para botones rápidos: Compartir (WhatsApp / Gmail / Nativo) -->
       <div class="share-bar" id="shareBar" hidden>
         <button class="pill" id="btnShareNative" type="button">Compartir archivo</button>
         <a class="pill" id="btnShareWhatsApp" href="#" target="_blank" rel="noopener noreferrer">WhatsApp</a>
@@ -84,7 +86,7 @@
   <footer>
     <span>FormatoCircle · Herramientas de archivos · Versión 2.1</span>
     <span id="downloadLinks">
-      <!-- Sustituye # por el enlace directo a tu APK y al instalador de PC en GitHub Releases -->
+      <!-- Sustituye #apk y #pc por los enlaces directos de GitHub Releases cuando subas el .apk y el instalador -->
       <a href="#apk" id="apkLink" rel="noopener noreferrer">Descargar APK (Android)</a> ·
       <a href="#pc" id="pcInstallerLink" rel="noopener noreferrer">Instalador PC</a>
     </span>
