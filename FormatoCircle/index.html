@@ -18,21 +18,21 @@
   <link rel="apple-touch-icon" href="icon.svg">
   <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
+<body data-app-name="FormatoCircle" data-app-version="2.1" data-app-url="https://formatocircle.vercel.app/">
   <header>
     <h1><span class="logo" aria-hidden="true"></span>FormatoCircle</h1>
-    <div class="tools">
-      <button class="pill" id="universalBtn" type="button">Convertidor</button>
+    <nav class="tools" aria-label="Herramientas principales">
+      <button class="pill" id="universalBtn" type="button" aria-controls="universal" aria-expanded="false">Convertidor</button>
       <button class="pill" id="install" hidden type="button">Instalar app</button>
-      <button class="pill" id="palbtn" type="button" aria-expanded="false">Colores</button>
+      <button class="pill" id="palbtn" type="button" aria-controls="pal" aria-expanded="false">Colores</button>
       <button class="pill" id="theme" type="button">Tema</button>
-    </div>
+    </nav>
   </header>
 
-  <main>
-    <section>
+  <main id="mainContent">
+    <section aria-label="Selector y zona de carga de archivos">
       <div class="wheel">
-        <svg class="ring" id="ring" viewBox="0 0 360 360" role="group" aria-label="Categorías"></svg>
+        <svg class="ring" id="ring" viewBox="0 0 360 360" role="group" aria-label="Categorías de archivos"></svg>
         <svg id="prog" viewBox="0 0 100 100" aria-hidden="true">
           <circle class="bg" cx="50" cy="50" r="45"/>
           <circle class="fg" id="fg" cx="50" cy="50" r="45"/>
@@ -41,16 +41,16 @@
           <b id="dropT">Suelta tu archivo aquí</b>
           <small id="dropS">o toca para elegirlo</small>
         </div>
-        <input type="file" id="file" hidden multiple>
+        <input type="file" id="file" hidden multiple aria-label="Seleccionar archivos">
       </div>
       <p class="hint">Tus archivos se procesan en este dispositivo cuando la herramienta lo permite.</p>
     </section>
 
-    <section class="panel" aria-live="polite">
+    <section class="panel" id="actionsPanel" aria-label="Herramientas y acciones" aria-live="polite">
       <h2 id="pt">Elige una categoría</h2>
       <p id="pd">Toca un sector del círculo o suelta un archivo para ver las herramientas.</p>
       <div class="acts" id="acts" hidden></div>
-      <div class="status" id="st"></div>
+      <div class="status" id="st" role="status"></div>
       <!-- Contenedor para botones rápidos: Compartir (WhatsApp / Gmail / Nativo) -->
       <div class="share-bar" id="shareBar" hidden>
         <button class="pill" id="btnShareNative" type="button">Compartir archivo</button>
@@ -61,7 +61,7 @@
       <div class="pal" id="pal" hidden></div>
     </section>
 
-    <section class="panel universal" id="universal" hidden>
+    <section class="panel universal" id="universal" hidden aria-label="Convertidor universal">
       <div class="universal-head">
         <div>
           <h2>Convertidor universal</h2>
@@ -73,14 +73,14 @@
         <span>1. Selecciona tu archivo</span>
         <input id="universalFile" type="file" multiple>
       </label>
-      <label>
+      <label for="targetFormat">
         2. Formato de salida
         <select id="targetFormat">
           <option value="">Primero selecciona un archivo</option>
         </select>
       </label>
       <button class="primary" id="convertUniversal" type="button" disabled>Convertir archivo</button>
-      <div class="status show" id="universalStatus">Formatos disponibles según el tipo de archivo.</div>
+      <div class="status show" id="universalStatus" role="status">Formatos disponibles según el tipo de archivo.</div>
     </section>
   </main>
 
@@ -88,31 +88,31 @@
     <span>FormatoCircle · Herramientas de archivos · Versión 2.1</span>
     <span id="downloadLinks">
       <!-- Sustituye #apk y #pc por los enlaces directos de GitHub Releases cuando subas el .apk y el instalador -->
-      <a href="#apk" id="apkLink" rel="noopener noreferrer">Descargar APK (Android)</a> ·
-      <a href="#pc" id="pcInstallerLink" rel="noopener noreferrer">Instalador PC</a>
+      <a href="#apk" id="apkLink" data-release-url="" rel="noopener noreferrer">Descargar APK (Android)</a> ·
+      <a href="#pc" id="pcInstallerLink" data-release-url="" rel="noopener noreferrer">Instalador PC</a>
     </span>
   </footer>
 
   <!-- Librerías externas: se descargan desde CDN cuando hay conexión. -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script>if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}</script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
-  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script defer>window.addEventListener('DOMContentLoaded',function(){if(window.pdfjsLib&&window.pdfjsLib.GlobalWorkerOptions){window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}});</script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js" defer></script>
+  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js" defer></script>
 
   <!-- Scripts de la aplicación -->
-  <script src="js/data.js"></script>
-  <script src="converters/utils.js"></script>
-  <script src="converters/zip.js"></script>
-  <script src="converters/pdf.js"></script>
-  <script src="converters/imagenes.js"></script>
-  <script src="converters/documents.js"></script>
-  <script src="js/universal.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/palette.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/data.js" defer></script>
+  <script src="converters/utils.js" defer></script>
+  <script src="converters/zip.js" defer></script>
+  <script src="converters/pdf.js" defer></script>
+  <script src="converters/imagenes.js" defer></script>
+  <script src="converters/documents.js" defer></script>
+  <script src="js/universal.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/palette.js" defer></script>
+  <script src="js/main.js" defer></script>
 </body>
 </html>
