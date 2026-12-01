@@ -4,14 +4,14 @@
 
   /**
    * Intenta cargar un File en el flujo principal de FormatoCircle
-   * buscando las funciones globales disponibles en ui.js / universal.js
+   * usando setFiles() de ui.js o los selectores disponibles.
    */
   function cargarArchivoExterno(file) {
     if (!file) return;
     ultimoArchivoCompartible = file;
 
-    if (typeof handleFiles === 'function') {
-      handleFiles([file]);
+    if (typeof setFiles === 'function') {
+      setFiles([file]);
       return;
     }
 
@@ -43,8 +43,8 @@
   }
 
   /**
-   * Actualiza y muestra la barra para compartir el último archivo generado/seleccionado
-   * Puedes llamarla desde utils.js o ui.js cuando tengas un Blob o File listo.
+   * Actualiza y muestra la barra para compartir el último archivo generado/seleccionado.
+   * Se llama automáticamente desde dl() en converters/utils.js.
    */
   window.fcPrepararCompartir = function (blobOrFile, nombreArchivo, mimeType) {
     var shareBar = $('shareBar');
