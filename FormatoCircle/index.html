@@ -1,25 +1,115 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FormatoCircle | Herramientas de archivos</title><meta name="description" content="Convierte y organiza PDF, imágenes, Word, Excel y archivos desde tu navegador."><meta name="theme-color" content="#2f6fde">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="css/styles.css">
-</head><body>
-<header><h1><span class="logo"></span>FormatoCircle</h1><div class="tools"><button class="pill" id="universalBtn" type="button">Convertidor</button><button class="pill" id="install" hidden type="button">Instalar app</button><button class="pill" id="palbtn" type="button" aria-expanded="false">Colores</button><button class="pill" id="theme" type="button">Tema</button></div></header>
-<main>
-<section><div class="wheel"><svg class="ring" id="ring" viewBox="0 0 360 360" role="group" aria-label="Categorías"></svg><svg id="prog" viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="45"/><circle class="fg" id="fg" cx="50" cy="50" r="45"/></svg><div id="drop" tabindex="0" role="button" aria-label="Elegir o soltar archivos"><b id="dropT">Suelta tu archivo aquí</b><small id="dropS">o toca para elegirlo</small></div><input type="file" id="file" hidden multiple></div><p class="hint">Tus archivos se procesan en este dispositivo cuando la herramienta lo permite.</p></section>
-<section class="panel" aria-live="polite"><h2 id="pt">Elige una categoría</h2><p id="pd">Toca un sector del círculo o suelta un archivo para ver las herramientas.</p><div class="acts" id="acts" hidden></div><div class="status" id="st"></div><div class="rec" id="rec" hidden><span>Recientes:</span></div><div class="pal" id="pal" hidden></div></section>
-<section class="panel universal" id="universal" hidden><div class="universal-head"><div><h2>Convertidor universal</h2><p>Selecciona un archivo y el formato al que deseas convertirlo.</p></div><button class="pill" id="closeUniversal" type="button">Cerrar</button></div><label class="file-pick"> <span>1. Selecciona tu archivo</span><input id="universalFile" type="file" multiple></label><label>2. Formato de salida<select id="targetFormat"><option value="">Primero selecciona un archivo</option></select></label><button class="primary" id="convertUniversal" type="button" disabled>Convertir archivo</button><div class="status show" id="universalStatus">Formatos disponibles según el tipo de archivo.</div></section>
-</main>
-<footer>FormatoCircle · Herramientas de archivos · Versión 2.0</footer>
-<!-- Librerías externas: se descargan desde CDN cuando hay conexión. -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script>if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}</script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
-<script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
-<script src="js/data.js"></script><script src="converters/utils.js"></script><script src="converters/zip.js"></script><script src="converters/pdf.js"></script><script src="converters/imagenes.js"></script><script src="converters/documents.js"></script><script src="js/universal.js"></script><script src="js/ui.js"></script><script src="js/palette.js"></script><script src="js/main.js"></script>
-</body></html>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>FormatoCircle | Convertidor y herramientas de archivos</title>
+  <meta name="description" content="Convierte, organiza y comparte PDF, imágenes, Word, Excel y ZIP desde tu navegador, celular o PC con FormatoCircle.">
+  <meta name="keywords" content="convertidor de archivos, PDF a Word, Word a PDF, convertir imagen, ZIP, FormatoCircle, PWA">
+  <meta name="theme-color" content="#2f6fde">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="FormatoCircle | Convertidor y herramientas de archivos">
+  <meta property="og:description" content="Convierte archivos al instante y compártelos por WhatsApp, Gmail o descárgalos en tu dispositivo.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header>
+    <h1><span class="logo"></span>FormatoCircle</h1>
+    <div class="tools">
+      <button class="pill" id="universalBtn" type="button">Convertidor</button>
+      <button class="pill" id="install" hidden type="button">Instalar app</button>
+      <button class="pill" id="palbtn" type="button" aria-expanded="false">Colores</button>
+      <button class="pill" id="theme" type="button">Tema</button>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="wheel">
+        <svg class="ring" id="ring" viewBox="0 0 360 360" role="group" aria-label="Categorías"></svg>
+        <svg id="prog" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="bg" cx="50" cy="50" r="45"/>
+          <circle class="fg" id="fg" cx="50" cy="50" r="45"/>
+        </svg>
+        <div id="drop" tabindex="0" role="button" aria-label="Elegir o soltar archivos">
+          <b id="dropT">Suelta tu archivo aquí</b>
+          <small id="dropS">o toca para elegirlo</small>
+        </div>
+        <input type="file" id="file" hidden multiple>
+      </div>
+      <p class="hint">Tus archivos se procesan en este dispositivo cuando la herramienta lo permite.</p>
+    </section>
+
+    <section class="panel" aria-live="polite">
+      <h2 id="pt">Elige una categoría</h2>
+      <p id="pd">Toca un sector del círculo o suelta un archivo para ver las herramientas.</p>
+      <div class="acts" id="acts" hidden></div>
+      <div class="status" id="st"></div>
+      <!-- Contenedor para botones rápidos: Compartir (WhatsApp / Gmail / Nativo) y Descarga APK/PC -->
+      <div class="share-bar" id="shareBar" hidden>
+        <button class="pill" id="btnShareNative" type="button">Compartir archivo</button>
+        <a class="pill" id="btnShareWhatsApp" href="#" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a class="pill" id="btnShareGmail" href="#" target="_blank" rel="noopener noreferrer">Gmail</a>
+      </div>
+      <div class="rec" id="rec" hidden><span>Recientes:</span></div>
+      <div class="pal" id="pal" hidden></div>
+    </section>
+
+    <section class="panel universal" id="universal" hidden>
+      <div class="universal-head">
+        <div>
+          <h2>Convertidor universal</h2>
+          <p>Selecciona un archivo y el formato al que deseas convertirlo.</p>
+        </div>
+        <button class="pill" id="closeUniversal" type="button">Cerrar</button>
+      </div>
+      <label class="file-pick">
+        <span>1. Selecciona tu archivo</span>
+        <input id="universalFile" type="file" multiple>
+      </label>
+      <label>
+        2. Formato de salida
+        <select id="targetFormat">
+          <option value="">Primero selecciona un archivo</option>
+        </select>
+      </label>
+      <button class="primary" id="convertUniversal" type="button" disabled>Convertir archivo</button>
+      <div class="status show" id="universalStatus">Formatos disponibles según el tipo de archivo.</div>
+    </section>
+  </main>
+
+  <footer>
+    <span>FormatoCircle · Herramientas de archivos · Versión 2.1</span>
+    <span id="downloadLinks">
+      <!-- Sustituye # por el enlace directo a tu APK y al instalador de PC en GitHub Releases -->
+      <a href="#apk" id="apkLink" rel="noopener noreferrer">Descargar APK (Android)</a> ·
+      <a href="#pc" id="pcInstallerLink" rel="noopener noreferrer">Instalador PC</a>
+    </span>
+  </footer>
+
+  <!-- Librerías externas: se descargan desde CDN cuando hay conexión. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}</script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+
+  <!-- Scripts de la aplicación -->
+  <script src="js/data.js"></script>
+  <script src="converters/utils.js"></script>
+  <script src="converters/zip.js"></script>
+  <script src="converters/pdf.js"></script>
+  <script src="converters/imagenes.js"></script>
+  <script src="converters/documents.js"></script>
+  <script src="js/universal.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/palette.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
