@@ -1,6 +1,11 @@
 /* Ventana de trabajo independiente para seleccionar, convertir, descargar e imprimir. */
 (function () {
-  var modal = null, activeAction = '', chosen = [];
+  'use strict';
+
+  var modal = null;
+  var activeAction = '';
+  var chosen = [];
+
   var universalMap = {
     pdf: ['PDF a TXT', 'PDF a imágenes', 'PDF a Word', 'PDF a Excel', 'Comprimir PDF'],
     docx: ['Word a PDF', 'Word a TXT', 'Word a HTML'],
@@ -13,6 +18,7 @@
     webp: ['WEBP a JPG', 'Imagen a PDF'],
     bmp: ['BMP a JPG', 'Imagen a PDF']
   };
+
   var outputTypes = {
     'PDF a TXT': 'TXT',
     'PDF a imágenes': 'PNG',
@@ -33,6 +39,19 @@
     'WEBP a JPG': 'JPG',
     'Imagen a PDF': 'PDF'
   };
+
+  function getHandlers() {
+    return typeof window.H === 'object' && window.H ? window.H : {};
+  }
+
+  function getExt(file) {
+    if (!file || !file.name) return '';
+    if (typeof window.fcGetExtension === 'function') {
+      return window.fcGetExtension(file);
+    }
+    var parts = file.name.split('.');
+    return parts.length > 1 ? parts.pop().toLowerCase() : '';
+  }
 
   function ensure() {
     if (modal) return;
@@ -63,7 +82,7 @@
             '<div class="step">02 · FORMATO DE SALIDA</div>' +
             '<select id="modalFormat" class="format-select"></select>' +
             '<p class="format-note" id="formatNote">Elige una conversión compatible.</p>' +
-            '<button class="primary" id="modalConvert" disabled>Convertir ahora</button>' +
+            '<button type="button" class="primary" id="modalConvert" disabled>Convertir ahora</button>' +
           '</div>' +
           '<div class="converter-output">' +
             '<div class="step">03 · RESULTADOS</div>' +
@@ -77,18 +96,34 @@
     document.body.appendChild(modal);
 
     var dropZone = modal.querySelector('#modalDropZone');
-    modal.querySelector('#modalClose').onclick = close;
-    modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+    modal.querySelector('#modalClose').addEventListener('click', close);
+    modal.addEventListener('click', function (e) {
+      if (e.target === modal) close();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && modal && !modal.hidden) {
+        close();
+      }
+    });
+
     modal.querySelector('#modalFiles').addEventListener('change', function (e) {
       chosen = Array.from(e.target.files || []);
       renderFiles();
     });
+
     if (dropZone) {
       ['dragenter', 'dragover'].forEach(function (ev) {
-        dropZone.addEventListener(ev, function (e) { e.preventDefault(); dropZone.classList.add('over'); });
+        dropZone.addEventListener(ev, function (e) {
+          e.preventDefault();
+          dropZone.classList.add('over');
+        });
       });
       ['dragleave', 'drop'].forEach(function (ev) {
-        dropZone.addEventListener(ev, function (e) { e.preventDefault(); dropZone.classList.remove('over'); });
+        dropZone.addEventListener(ev, function (e) {
+          e.preventDefault();
+          dropZone.classList.remove('over');
+        });
       });
       dropZone.addEventListener('drop', function (e) {
         if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
@@ -97,8 +132,9 @@
         }
       });
     }
+
     modal.querySelector('#modalFormat').addEventListener('change', updateReady);
-    modal.querySelector('#modalConvert').onclick = convert;
+    modal.querySelector('#modalConvert').addEventListener('click', convert);
   }
 
   function open(action, files, universal) {
@@ -107,14 +143,19 @@
     chosen = Array.from(files || []);
     modal.hidden = false;
     document.body.classList.add('modal-open');
-    modal.querySelector('#converterTitle').textContent = universal ? 'Convertidor universal' : (action || 'Convertidor');
+
+    modal.querySelector('#converterTitle').textContent = universal
+      ? 'Convertidor universal'
+      : (action || 'Convertidor');
     modal.querySelector('#converterDesc').textContent = universal
       ? 'Elige un archivo y FormatoCircle mostrará los formatos compatibles.'
       : 'Agrega el archivo que deseas procesar y revisa el formato de salida.';
+
     modal.querySelector('#modalFiles').value = '';
     modal.querySelector('#modalResults').innerHTML = '';
     modal.querySelector('#modalStatus').textContent = 'Tus archivos convertidos aparecerán aquí.';
     modal.dataset.universal = universal ? '1' : '0';
+
     fillFormats();
     renderFiles();
     modal.querySelector('#modalFormat').focus();
@@ -128,21 +169,29 @@
 
   function fillFormats() {
     var sel = modal.querySelector('#modalFormat');
+    var handlers = getHandlers();
     sel.innerHTML = '';
     var options = [];
+
     if (modal.dataset.universal === '1') {
       if (chosen.length) {
-        var ext = chosen[0].name.split('.').pop().toLowerCase();
-        options = (universalMap[ext] || []).filter(function (n) { return !!H[n]; });
+        var ext = getExt(chosen[0]);
+        options = (universalMap[ext] || []).filter(function (n) {
+          return typeof handlers[n] === 'function';
+        });
       }
-    } else if (activeAction && H[activeAction]) {
+    } else if (activeAction && typeof handlers[activeAction] === 'function') {
       options = [activeAction];
     }
+
     sel.add(new Option(options.length ? 'Selecciona formato de salida' : 'Agrega un archivo compatible', ''));
     options.forEach(function (n) {
       sel.add(new Option((outputTypes[n] || n) + ' · ' + n, n));
     });
-    if (!options.length) sel.add(new Option('No hay conversiones disponibles para este archivo', ''));
+    if (!options.length) {
+      sel.add(new Option('No hay conversiones disponibles para este archivo', ''));
+    }
+
     modal.querySelector('#formatNote').textContent = options.length
       ? 'Las opciones se muestran según el tipo de archivo y las funciones disponibles.'
       : 'Prueba con PDF, DOCX, XLSX, XLS, CSV, JPG, PNG, WEBP o BMP.';
@@ -163,34 +212,70 @@
       d.textContent = '📎 ' + f.name + ' · ' + (f.size / 1024 / 1024).toFixed(2) + ' MB';
       summary.appendChild(d);
     });
-    if (modal.dataset.universal === '1') fillFormats();
-    else updateReady();
+    if (modal.dataset.universal === '1') {
+      fillFormats();
+    } else {
+      updateReady();
+    }
   }
 
   function updateReady() {
-    modal.querySelector('#modalConvert').disabled = !chosen.length || !modal.querySelector('#modalFormat').value;
+    modal.querySelector('#modalConvert').disabled =
+      !chosen.length || !modal.querySelector('#modalFormat').value;
+  }
+
+  function fallbackDownload(blob, filename) {
+    if (typeof window.dl === 'function') {
+      window.dl(blob, filename);
+      return;
+    }
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
   }
 
   async function convert() {
     var action = modal.querySelector('#modalFormat').value;
-    if (!action || !H[action]) return;
-    var btn = modal.querySelector('#modalConvert'),
-        status = modal.querySelector('#modalStatus'),
-        results = modal.querySelector('#modalResults');
+    var handlers = getHandlers();
+    if (!action || typeof handlers[action] !== 'function' || !chosen.length) return;
+
+    var btn = modal.querySelector('#modalConvert');
+    var status = modal.querySelector('#modalStatus');
+    var results = modal.querySelector('#modalResults');
+
     btn.disabled = true;
     results.innerHTML = '';
     status.textContent = 'Procesando ' + chosen.length + ' archivo(s)…';
+
     try {
-      var outputs = await H[action](chosen);
-      if (!outputs || !outputs.length) throw new Error('No se generaron archivos.');
+      var outputs = await handlers[action](chosen, {
+        onProgress: function (pct, msg) {
+          status.textContent = msg || ('Procesando… ' + (pct || 0) + '%');
+        }
+      });
+
+      if (!Array.isArray(outputs) || !outputs.length) {
+        throw new Error('No se generaron archivos.');
+      }
+
       status.textContent = 'Conversión terminada. Revisa tus archivos:';
+
       outputs.forEach(function (o) {
         var card = document.createElement('div');
         card.className = 'output-card';
+
         var name = document.createElement('b');
         name.textContent = '✓ ' + o.n;
+
         var meta = document.createElement('small');
-        meta.textContent = (o.b.size / 1024).toFixed(1) + ' KB · ' + (o.b.type || 'archivo');
+        meta.textContent = ((o.b && o.b.size ? o.b.size : 0) / 1024).toFixed(1) +
+          ' KB · ' + ((o.b && o.b.type) || 'archivo');
+
         var actions = document.createElement('div');
         actions.className = 'output-buttons';
 
@@ -198,44 +283,63 @@
         down.type = 'button';
         down.className = 'primary';
         down.textContent = 'Descargar';
-        down.onclick = function () { dl(o.b, o.n); };
+        down.addEventListener('click', function () {
+          try {
+            fallbackDownload(o.b, o.n);
+          } catch (e) {
+            status.textContent = 'No se pudo descargar: ' + (e && e.message ? e.message : e);
+          }
+        });
 
         var print = document.createElement('button');
         print.type = 'button';
         print.className = 'pill';
         print.textContent = 'Imprimir';
-        print.onclick = function () {
-          try { printBlob(o.b, o.n); } catch (e) { status.textContent = e.message; }
-        };
+        print.addEventListener('click', function () {
+          try {
+            if (typeof window.printBlob === 'function') {
+              window.printBlob(o.b, o.n);
+            } else {
+              fallbackDownload(o.b, o.n);
+            }
+          } catch (e) {
+            status.textContent = e && e.message ? e.message : 'No se pudo imprimir.';
+          }
+        });
 
         var share = document.createElement('button');
         share.type = 'button';
         share.className = 'pill';
         share.textContent = 'Compartir';
-        share.onclick = async function () {
+        share.addEventListener('click', async function () {
+          var mime = (o.b && o.b.type) || 'application/octet-stream';
           if (typeof window.fcPrepararCompartir === 'function') {
-            window.fcPrepararCompartir(o.b, o.n, o.b.type || 'application/octet-stream');
+            window.fcPrepararCompartir(o.b, o.n, mime);
           }
-          var fileObj = new File([o.b], o.n, { type: o.b.type || 'application/octet-stream' });
+          var fileObj = new File([o.b], o.n, { type: mime });
           if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
             try {
-              await navigator.share({ title: o.n, text: 'Compartido desde FormatoCircle', files: [fileObj] });
+              await navigator.share({
+                title: o.n,
+                text: 'Compartido desde FormatoCircle',
+                files: [fileObj]
+              });
               return;
             } catch (err) {
               if (err && err.name === 'AbortError') return;
             }
           }
-          dl(o.b, o.n);
-        };
+          fallbackDownload(o.b, o.n);
+        });
 
         actions.append(down, print, share);
         card.append(name, meta, actions);
         results.appendChild(card);
       });
     } catch (e) {
-      status.textContent = 'No se pudo convertir: ' + (e.message || e);
+      status.textContent = 'No se pudo convertir: ' + (e && e.message ? e.message : e);
     } finally {
-      btn.disabled = false;
+      updateReady();
     }
   }
 
