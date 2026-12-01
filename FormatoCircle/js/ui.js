@@ -108,7 +108,8 @@
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function build() {
@@ -214,7 +215,7 @@
     if (acts) {
       var handlers = typeof window.H === 'object' && window.H ? window.H : {};
       acts.innerHTML = cur.a.map(function (name, i) {
-        var ready = !!handlers[name];
+        var ready = !!handlers[name] || name === 'Enlace multimedia' || name === 'Enlace de archivo';
         return '<button type="button" class="act' + (ready ? '' : ' soon') +
           '" style="background:' + escapeXml(cur.c || '#2f6fde') + '" data-i="' + i +
           '" title="' + (ready ? 'Disponible' : 'No disponible en esta versión') + '">' +
@@ -297,7 +298,7 @@
         addRecent(name);
       } catch (e) {
         if ($('st')) {
-          $('st').className = 'status show';
+          $('st').className = 'status show error';
           $('st').textContent = 'El enlace ingresado no tiene un formato URL válido.';
         }
       }
