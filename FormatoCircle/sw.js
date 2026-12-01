@@ -1,4 +1,6 @@
+/* Service Worker de FormatoCircle (sw.js) */
 const CACHE = 'formatocircle-v2.1';
+const SHARED_CACHE = 'fc-shared-temp';
 const CORE = [
   './',
   './index.html',
@@ -19,17 +21,33 @@ const CORE = [
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
-  e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(CORE))
-  );
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.all(
+      CORE.map(async (asset) => {
+        try {
+          const res = await fetch(asset, { cache: 'no-cache' });
+          if (res && res.ok) {
+            await cache.put(asset, res);
+          }
+        } catch (err) {
+          console.warn('No se pudo precachear:', asset, err);
+        }
+      })
+    );
+  })());
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(
+      keys
+        .filter((k) => k !== CACHE && k !== SHARED_CACHE)
+        .map((k) => caches.delete(k))
+    );
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', (e) => {
@@ -40,12 +58,13 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => {
       try {
         const formData = await e.request.formData();
-        const sharedFile = formData.get('file');
-        if (sharedFile && sharedFile instanceof File) {
-          const tempCache = await caches.open('fc-shared-temp');
+        const sharedFile = formData.get('file') || formData.get('files');
+        if (sharedFile && typeof sharedFile.arrayBuffer === 'function') {
+          const tempCache = await caches.open(SHARED_CACHE);
+          const rawName = sharedFile.name || 'archivo_compartido';
           const headers = new Headers({
             'Content-Type': sharedFile.type || 'application/octet-stream',
-            'X-File-Name': encodeURIComponent(sharedFile.name || 'archivo_compartido')
+            'X-File-Name': encodeURIComponent(rawName)
           });
           await tempCache.put('/__shared_file__', new Response(sharedFile, { headers }));
         }
@@ -57,21 +76,29 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // 2. Solo cachear peticiones GET del mismo origen
+  // 2. Solo interceptar peticiones GET del mismo origen
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
 
-  // 3. Estrategia Network-First con respaldo en caché (siempre trae cambios de Vercel, funciona offline)
-  e.respondWith(
-    fetch(e.request)
-      .then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
-        }
-        return res;
-      })
-      .catch(() =>
-        caches.match(e.request).then((hit) => hit || caches.match('./index.html'))
-      )
-  );
+  // 3. Estrategia Network-First con respaldo en caché
+  e.respondWith((async () => {
+    try {
+      const res = await fetch(e.request);
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+      }
+      return res;
+    } catch (err) {
+      const cached = await caches.match(e.request);
+      if (cached) return cached;
+      if (e.request.mode === 'navigate') {
+        return caches.match('./index.html');
+      }
+      return new Response('Sin conexión y sin caché disponible.', {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      });
+    }
+  })());
 });
