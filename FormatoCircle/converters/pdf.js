@@ -1,14 +1,23 @@
-/* Herramientas PDF. PDF-Lib y PDF.js se cargan desde CDN. */
-function pdfLib(){requireLib('PDF-Lib',window.PDFLib)}
-H['Imagen a PDF']=async function(fs){pdfLib();var doc=await PDFLib.PDFDocument.create();for(var f of fs){var bytes=new Uint8Array(await f.arrayBuffer()),img;if(f.type==='image/png'||/\.png$/i.test(f.name))img=await doc.embedPng(bytes);else{var r=await raster(f,'image/jpeg',.92);img=await doc.embedJpg(new Uint8Array(await r.blob.arrayBuffer()))}var page=doc.addPage([595.28,841.89]),scale=Math.min(539/img.width,786/img.height),w=img.width*scale,h=img.height*scale;page.drawImage(img,{x:(595.28-w)/2,y:(841.89-h)/2,width:w,height:h})}return[{b:new Blob([await doc.save()],{type:'application/pdf'}),n:(fs.length===1?base(fs[0]):'imagenes')+'.pdf'}]};
-H['Unir PDF']=async function(fs){pdfLib();if(fs.length<2)throw new Error('Selecciona dos o más archivos PDF.');var out=await PDFLib.PDFDocument.create();for(var f of fs){if(!/\.pdf$/i.test(f.name))throw new Error('Todos los archivos deben ser PDF.');var src=await PDFLib.PDFDocument.load(await f.arrayBuffer());var pages=await out.copyPages(src,src.getPageIndices());pages.forEach(function(pg){out.addPage(pg)})}return[{b:new Blob([await out.save()],{type:'application/pdf'}),n:'PDF-unidos.pdf'}]};
-H['Dividir PDF']=async function(fs){pdfLib();var out=[];for(var f of fs){var src=await PDFLib.PDFDocument.load(await f.arrayBuffer());for(var i=0;i<src.getPageCount();i++){var one=await PDFLib.PDFDocument.create(),pages=await one.copyPages(src,[i]);one.addPage(pages[0]);out.push({b:new Blob([await one.save()],{type:'application/pdf'}),n:base(f)+'-pagina-'+(i+1)+'.pdf'})}}return out};
-H['Comprimir PDF']=async function(fs){pdfLib();var out=[];for(var f of fs){var doc=await PDFLib.PDFDocument.load(await f.arrayBuffer()),bytes=await doc.save({useObjectStreams:true,addDefaultPage:false});out.push({b:new Blob([bytes],{type:'application/pdf'}),n:base(f)+'-optimizado.pdf'})}return out};
-H['Extraer texto del PDF']=async function(fs){requireLib('PDF.js',window.pdfjsLib);var out=[];for(var f of fs){var pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,txt=[];for(var i=1;i<=pdf.numPages;i++){var page=await pdf.getPage(i),content=await page.getTextContent();txt.push('--- Página '+i+' ---\n'+content.items.map(function(x){return x.str}).join(' '))}out.push({b:new Blob([txt.join('\n\n')],{type:'text/plain;charset=utf-8'}),n:base(f)+'.txt'})}return out};
-H['PDF a TXT']=async function(fs){return H['Extraer texto del PDF'](fs)};
-H['Frente y reverso en A4']=async function(fs){pdfLib();if(fs.length<2)throw new Error('Selecciona dos imágenes: primero el frente y luego el reverso.');var doc=await PDFLib.PDFDocument.create(),page=doc.addPage([595.28,841.89]);for(var i=0;i<2;i++){var r=await raster(fs[i],'image/jpeg',.92),img=await doc.embedJpg(new Uint8Array(await r.blob.arrayBuffer())),scale=Math.min(243/img.width,153/img.height),w=img.width*scale,h=img.height*scale;page.drawImage(img,{x:(595.28-w)/2,y:841.89-(120+i*193)-h,width:w,height:h})}return[{b:new Blob([await doc.save()],{type:'application/pdf'}),n:'DNI-frente-reverso-A4.pdf'}]};
-H['PDF a imágenes']=async function(fs){requireLib('PDF.js',window.pdfjsLib);var out=[];for(var f of fs){var pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(var i=1;i<=pdf.numPages;i++){var page=await pdf.getPage(i),vp=page.getViewport({scale:1.5}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;out.push({b:await cv(c,'image/png'),n:base(f)+'-pagina-'+i+'.png'})}}return out};
+Actúa como un arquitecto de software y desarrollador full-stack especializado en sistemas web modulares, dinámicos y adaptables.
 
-/* Exportaciones desde PDF: texto recuperable, no OCR ni reconstrucción exacta del diseño. */
-H['PDF a Excel']=async function(fs){requireLib('PDF.js',window.pdfjsLib);requireLib('SheetJS',window.XLSX);var out=[];for(var f of fs){var pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,rows=[];for(var i=1;i<=pdf.numPages;i++){var page=await pdf.getPage(i),c=await page.getTextContent(),items=c.items.filter(function(x){return x.str&&x.str.trim()}).sort(function(a,b){return Math.abs(a.transform[5]-b.transform[5])<3?a.transform[4]-b.transform[4]:b.transform[5]-a.transform[5]});var grouped=[];items.forEach(function(x){var y=Math.round(x.transform[5]/4)*4,found=grouped.find(function(r){return r.y===y});if(!found){found={y:y,cells:[]};grouped.push(found)}found.cells.push({x:x.transform[4],t:x.str.trim()})});grouped.forEach(function(r){rows.push(['Página '+i].concat(r.cells.sort(function(a,b){return a.x-b.x}).map(function(z){return z.t})))});}var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);XLSX.utils.book_append_sheet(wb,ws,'Texto recuperado');out.push({b:new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),n:base(f)+'-recuperado.xlsx'})}return out};
-H['PDF a Word']=async function(fs){requireLib('PDF.js',window.pdfjsLib);requireLib('docx',window.docx&&window.docx.Document);var out=[];for(var f of fs){var pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,paras=[];for(var i=1;i<=pdf.numPages;i++){var page=await pdf.getPage(i),c=await page.getTextContent();paras.push(new docx.Paragraph({text:'Página '+i,bold:true}));paras.push(new docx.Paragraph(c.items.map(function(x){return x.str}).join(' ')))}var d=new docx.Document({sections:[{children:paras}]});var blob=await docx.Packer.toBlob(d);out.push({b:blob,n:base(f)+'-editable.docx'})}return out};
+Quiero construir un aplicativo web o sistema que sea **dinámico y adaptable**, capaz de ajustarse automáticamente a distintos dispositivos (móvil, tablet, escritorio), contextos de uso, tipos de datos/entradas y preferencias del usuario, manteniendo una base de código limpia, modular y fácil de escalar.
+
+### Lineamientos clave del sistema
+1. **Arquitectura modular:**
+   - Separa el núcleo/estado, la interfaz (UI), la lógica de negocio y los módulos/plugins específicos.
+   - Permite añadir, modificar o desactivar módulos sin reescribir el núcleo.
+2. **Adaptabilidad dinámica:**
+   - Ajusta vistas, opciones, reglas o flujos según el contexto (dispositivo, tamaño de pantalla, tipo de entrada, estado de conexión o rol/preferencia del usuario).
+   - Incluye soporte de temas/apariencia y persistencia ligera de preferencias cuando sea útil.
+3. **Experiencia de usuario (UX) y resiliencia:**
+   - Muestra estados claros (vacío, cargando/progreso, éxito, error) y valida entradas antes de procesar.
+   - Maneja errores de forma controlada sin romper la interfaz.
+4. **Entrega práctica:**
+   - Propón primero una estructura de carpetas breve y clara.
+   - Entrega código completo, funcional y listo para usar, explicando cómo se conectan las partes.
+
+### Detalles de mi proyecto
+- **Nombre del aplicativo / sistema:** [NOMBRE]
+- **Qué debe hacer (problema que resuelve):** [DESCRIPCIÓN BREVE]
+- **Factores de adaptación principales:** [EJ. tamaño de pantalla, tipo de archivo/datos, modo claro/oscuro, flujo paso a paso]
+- **Stack o preferencias técnicas:** [EJ. HTML/CSS/JS modular, React, Next.js, Node/Python, etc.]
