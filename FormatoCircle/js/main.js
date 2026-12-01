@@ -121,11 +121,33 @@
     }
   }
 
+  /**
+   * Recupera archivos enviados desde el menú "Compartir" de Android/celular (share_target)
+   */
+  async function leerArchivoCompartidoSW() {
+    if (!location.search.includes('shared=1') || !('caches' in window)) return;
+    try {
+      var tempCache = await caches.open('fc-shared-temp');
+      var res = await tempCache.match('/__shared_file__');
+      if (!res) return;
+      var blob = await res.blob();
+      var rawName = res.headers.get('X-File-Name');
+      var fileName = rawName ? decodeURIComponent(rawName) : 'archivo_compartido';
+      var file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' });
+      await tempCache.delete('/__shared_file__');
+      history.replaceState(null, '', './index.html');
+      cargarArchivoExterno(file);
+    } catch (err) {
+      console.warn('No se pudo recuperar el archivo compartido:', err);
+    }
+  }
+
   function start() {
     if (typeof build === 'function') build();
     if ($('acts')) $('acts').hidden = true;
 
     registrarAperturaArchivos();
+    leerArchivoCompartidoSW();
 
     if (
       'serviceWorker' in navigator &&
