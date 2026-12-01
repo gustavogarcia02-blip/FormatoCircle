@@ -1,2 +1,148 @@
 /* Arranque de FormatoCircle */
-(function(){function start(){build();$('acts').hidden=true;if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('./sw.js').catch(function(e){console.warn('Service Worker:',e)});console.info('FormatoCircle listo. Herramientas cargadas:',Object.keys(H).length)}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start()})();
+(function () {
+  var ultimoArchivoCompartible = null;
+
+  /**
+   * Intenta cargar un File en el flujo principal de FormatoCircle
+   * buscando las funciones globales disponibles en ui.js / universal.js
+   */
+  function cargarArchivoExterno(file) {
+    if (!file) return;
+    ultimoArchivoCompartible = file;
+
+    if (typeof handleFiles === 'function') {
+      handleFiles([file]);
+      return;
+    }
+
+    var universalInput = $('universalFile');
+    if (universalInput && typeof DataTransfer !== 'undefined') {
+      try {
+        var dt = new DataTransfer();
+        dt.items.add(file);
+        universalInput.files = dt.files;
+        universalInput.dispatchEvent(new Event('change', { bubbles: true }));
+        if (typeof openUniversal === 'function') openUniversal();
+        return;
+      } catch (err) {
+        console.warn('No se pudo asignar el archivo al selector universal:', err);
+      }
+    }
+
+    var fileInput = $('file');
+    if (fileInput && typeof DataTransfer !== 'undefined') {
+      try {
+        var dtMain = new DataTransfer();
+        dtMain.items.add(file);
+        fileInput.files = dtMain.files;
+        fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (err2) {
+        console.warn('No se pudo asignar el archivo al selector principal:', err2);
+      }
+    }
+  }
+
+  /**
+   * Actualiza y muestra la barra para compartir el último archivo generado/seleccionado
+   * Puedes llamarla desde utils.js o ui.js cuando tengas un Blob o File listo.
+   */
+  window.fcPrepararCompartir = function (blobOrFile, nombreArchivo, mimeType) {
+    var shareBar = $('shareBar');
+    var btnNative = $('btnShareNative');
+    var btnWA = $('btnShareWhatsApp');
+    var btnGmail = $('btnShareGmail');
+    if (!shareBar) return;
+
+    var nombre = nombreArchivo || (blobOrFile && blobOrFile.name) || 'archivo_convertido';
+    var tipo = mimeType || (blobOrFile && blobOrFile.type) || 'application/octet-stream';
+    var fileObj = blobOrFile instanceof File
+      ? blobOrFile
+      : new File([blobOrFile], nombre, { type: tipo });
+
+    ultimoArchivoCompartible = fileObj;
+    shareBar.hidden = false;
+
+    var texto = encodeURIComponent('Te comparto "' + nombre + '" convertido con FormatoCircle.');
+    var asunto = encodeURIComponent('Archivo convertido: ' + nombre);
+
+    if (btnWA) {
+      btnWA.href = 'https://api.whatsapp.com/send?text=' + texto;
+    }
+    if (btnGmail) {
+      btnGmail.href = 'https://mail.google.com/mail/?view=cm&fs=1&su=' + asunto + '&body=' + texto;
+    }
+    if (btnNative) {
+      btnNative.onclick = async function () {
+        if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+          try {
+            await navigator.share({
+              title: nombre,
+              text: 'Compartido desde FormatoCircle',
+              files: [fileObj]
+            });
+            return;
+          } catch (e) {
+            if (e && e.name === 'AbortError') return;
+          }
+        }
+        // Respaldo si el navegador no admite compartir archivos directamente
+        var url = URL.createObjectURL(fileObj);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = nombre;
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+        if (navigator.share) {
+          try {
+            await navigator.share({
+              title: nombre,
+              text: 'Descargué "' + nombre + '" con FormatoCircle.'
+            });
+          } catch (e2) {}
+        }
+      };
+    }
+  };
+
+  /**
+   * Escucha archivos abiertos desde el sistema (File Handling API en celular/PC)
+   */
+  function registrarAperturaArchivos() {
+    if ('launchQueue' in window && typeof window.launchQueue.setConsumer === 'function') {
+      window.launchQueue.setConsumer(async function (launchParams) {
+        if (!launchParams || !launchParams.files || !launchParams.files.length) return;
+        try {
+          var file = await launchParams.files[0].getFile();
+          cargarArchivoExterno(file);
+        } catch (err) {
+          console.warn('Error al leer archivo abierto desde el sistema:', err);
+        }
+      });
+    }
+  }
+
+  function start() {
+    if (typeof build === 'function') build();
+    if ($('acts')) $('acts').hidden = true;
+
+    registrarAperturaArchivos();
+
+    if (
+      'serviceWorker' in navigator &&
+      (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+    ) {
+      navigator.serviceWorker.register('./sw.js').catch(function (e) {
+        console.warn('Service Worker:', e);
+      });
+    }
+
+    var totalHerramientas = typeof H === 'object' && H ? Object.keys(H).length : 0;
+    console.info('FormatoCircle listo. Herramientas cargadas:', totalHerramientas);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
