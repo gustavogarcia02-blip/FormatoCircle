@@ -1,6 +1,15 @@
 /* Arranque de FormatoCircle */
 (function () {
+  'use strict';
+
   var ultimoArchivoCompartible = null;
+
+  function byId(id) {
+    if (typeof window.$ === 'function') {
+      return window.$(id);
+    }
+    return document.getElementById(id);
+  }
 
   /**
    * Intenta cargar un File en el flujo principal de FormatoCircle
@@ -10,26 +19,26 @@
     if (!file) return;
     ultimoArchivoCompartible = file;
 
-    if (typeof setFiles === 'function') {
-      setFiles([file]);
+    if (typeof window.setFiles === 'function') {
+      window.setFiles([file]);
       return;
     }
 
-    var universalInput = $('universalFile');
+    var universalInput = byId('universalFile');
     if (universalInput && typeof DataTransfer !== 'undefined') {
       try {
         var dt = new DataTransfer();
         dt.items.add(file);
         universalInput.files = dt.files;
         universalInput.dispatchEvent(new Event('change', { bubbles: true }));
-        if (typeof openUniversal === 'function') openUniversal();
+        if (typeof window.openUniversal === 'function') window.openUniversal();
         return;
       } catch (err) {
         console.warn('No se pudo asignar el archivo al selector universal:', err);
       }
     }
 
-    var fileInput = $('file');
+    var fileInput = byId('file');
     if (fileInput && typeof DataTransfer !== 'undefined') {
       try {
         var dtMain = new DataTransfer();
@@ -47,10 +56,10 @@
    * Se llama automáticamente desde dl() en converters/utils.js.
    */
   window.fcPrepararCompartir = function (blobOrFile, nombreArchivo, mimeType) {
-    var shareBar = $('shareBar');
-    var btnNative = $('btnShareNative');
-    var btnWA = $('btnShareWhatsApp');
-    var btnGmail = $('btnShareGmail');
+    var shareBar = byId('shareBar');
+    var btnNative = byId('btnShareNative');
+    var btnWA = byId('btnShareWhatsApp');
+    var btnGmail = byId('btnShareGmail');
     if (!shareBar) return;
 
     var nombre = nombreArchivo || (blobOrFile && blobOrFile.name) || 'archivo_convertido';
@@ -143,8 +152,9 @@
   }
 
   function start() {
-    if (typeof build === 'function') build();
-    if ($('acts')) $('acts').hidden = true;
+    if (typeof window.build === 'function') window.build();
+    var actsEl = byId('acts');
+    if (actsEl) actsEl.hidden = true;
 
     registrarAperturaArchivos();
     leerArchivoCompartidoSW();
@@ -158,7 +168,8 @@
       });
     }
 
-    var totalHerramientas = typeof H === 'object' && H ? Object.keys(H).length : 0;
+    var handlers = typeof window.H === 'object' && window.H ? window.H : {};
+    var totalHerramientas = Object.keys(handlers).length;
     console.info('FormatoCircle listo. Herramientas cargadas:', totalHerramientas);
   }
 
