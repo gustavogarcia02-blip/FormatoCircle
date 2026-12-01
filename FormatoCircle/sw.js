@@ -19,6 +19,15 @@ const CORE = [
   './icon.svg'
 ];
 
+function getSharedRedirectUrl() {
+  try {
+    const base = (self.registration && self.registration.scope) || self.location.origin + '/';
+    return new URL('./index.html?shared=1', base).href;
+  } catch (e) {
+    return './index.html?shared=1';
+  }
+}
+
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil((async () => {
@@ -54,7 +63,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
 
   // 1. Interceptar archivos compartidos desde el menú "Compartir" del celular (share_target POST)
-  if (e.request.method === 'POST' && url.origin === location.origin) {
+  if (e.request.method === 'POST' && url.origin === self.location.origin) {
     e.respondWith((async () => {
       try {
         const formData = await e.request.formData();
@@ -71,19 +80,19 @@ self.addEventListener('fetch', (e) => {
       } catch (err) {
         console.warn('Error procesando archivo compartido en SW:', err);
       }
-      return Response.redirect('./index.html?shared=1', 303);
+      return Response.redirect(getSharedRedirectUrl(), 303);
     })());
     return;
   }
 
   // 2. Solo interceptar peticiones GET del mismo origen
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   // 3. Estrategia Network-First con respaldo en caché
   e.respondWith((async () => {
     try {
       const res = await fetch(e.request);
-      if (res && res.ok) {
+      if (res && res.ok && res.type === 'basic') {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       }
