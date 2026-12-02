@@ -61,10 +61,10 @@
     },
     {
       id: 'dni',
-      n: 'DNI / Tarjetas',
+      n: 'DNI',
       e: '🪪',
       c: '#7a4fd6',
-      d: 'Organiza frente y reverso de documentos o tarjetas en formato listo para imprimir.',
+      d: 'Organiza frente y reverso de DNI o documentos en formato listo para imprimir.',
       a: [
         'DNI a A4',
         'Tarjetas a A4'
@@ -72,13 +72,17 @@
     },
     {
       id: 'otros',
-      n: 'ZIP y Otros',
-      e: '📦',
+      n: 'MP3 / MP4 y Otros',
+      e: '🎵',
       c: '#5b6b7a',
-      d: 'Empaqueta archivos en ZIP o inspecciona su contenido.',
+      d: 'Trabaja con audio MP3, video MP4, paquetes ZIP y otros formatos variados.',
       a: [
+        'MP3 / MP4 info y formato',
+        'Extraer audio / recortar MP3',
+        'Preparar clip MP4',
         'Crear ZIP',
-        'Ver contenido ZIP'
+        'Ver contenido ZIP',
+        'Inspeccionar otros formatos'
       ]
     }
   ];
@@ -96,7 +100,22 @@
     webp: 'img',
     gif: 'img',
     bmp: 'img',
-    zip: 'otros'
+    mp3: 'otros',
+    mp4: 'otros',
+    wav: 'otros',
+    ogg: 'otros',
+    m4a: 'otros',
+    avi: 'otros',
+    mkv: 'otros',
+    webm: 'otros',
+    zip: 'otros',
+    rar: 'otros',
+    '7z': 'otros',
+    txt: 'otros',
+    json: 'otros',
+    xml: 'otros',
+    md: 'otros',
+    html: 'otros'
   };
 
   function fcGetExtension(fileOrName) {
