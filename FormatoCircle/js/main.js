@@ -100,14 +100,17 @@
     var ext = getExt(file);
     var stem = baseName(file);
 
-    // 1. Excel / CSV -> PDF o CSV
     if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
       var bufExcel = await file.arrayBuffer();
       var csvText = '';
       if (window.XLSX) {
-        var wb = window.XLSX.read(bufExcel, { type: 'array' });
-        var firstSheet = wb.SheetNames[0];
-        csvText = window.XLSX.utils.sheet_to_csv(wb.Sheets[firstSheet]);
+        try {
+          var wb = window.XLSX.read(bufExcel, { type: 'array' });
+          var firstSheet = wb.SheetNames[0];
+          csvText = window.XLSX.utils.sheet_to_csv(wb.Sheets[firstSheet]);
+        } catch (errXlsx) {
+          csvText = new TextDecoder().decode(bufExcel).replace(/<[^>]+>/g, ' ').trim();
+        }
       } else {
         csvText = new TextDecoder().decode(bufExcel);
       }
@@ -144,7 +147,6 @@
       };
     }
 
-    // 2. Word (DOCX / DOC) -> HTML / PDF / TXT
     if (ext === 'docx' || ext === 'doc') {
       var bufDoc = await file.arrayBuffer();
       var plainText = '';
@@ -181,7 +183,6 @@
       };
     }
 
-    // 3. PDF -> TXT o PDF optimizado
     if (ext === 'pdf') {
       var pdfBytes = await file.arrayBuffer();
       var extracted = '';
@@ -218,7 +219,6 @@
       };
     }
 
-    // 4. Imágenes -> PNG / JPG / WEBP
     if ((file.type && file.type.indexOf('image/') === 0) || ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].indexOf(ext) > -1) {
       var outMime = (targetOverride === 'jpeg' || targetOverride === 'jpg')
         ? 'image/jpeg'
@@ -250,7 +250,6 @@
       }
     }
 
-    // 5. Texto / fallback
     var rawText = await file.text();
     return {
       blob: new Blob([rawText], { type: file.type || 'text/plain;charset=utf-8' }),
