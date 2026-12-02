@@ -46,8 +46,274 @@
   window.fcIsSoundEnabled = isSoundEnabled;
 
   function prefersReducedMotion() {
-    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
+
+  function setRingProgress(ratio, active) {
+    var prog = byId('prog');
+    var fg = byId('fg');
+    if (prog) {
+      prog.classList.toggle('working', Boolean(active) && !prefersReducedMotion());
+    }
+    if (!fg) return;
+    var clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
+    var circumference = 283;
+    fg.style.strokeDashoffset = String(circumference * (1 - clamped));
+  }
+
+  function triggerBlobDownload(blob, fileName) {
+    if (!blob) return;
+    var safeName = fileName || 'archivo_convertido';
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = safeName;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 2500);
+
+    if (typeof window.fcPrepararCompartir === 'function') {
+      window.fcPrepararCompartir(blob, safeName, blob.type);
+    }
+  }
+
+  function getExt(file) {
+    if (!file || !file.name) return '';
+    if (typeof window.fcGetExtension === 'function') {
+      return String(window.fcGetExtension(file) || '').toLowerCase();
+    }
+    var idx = file.name.lastIndexOf('.');
+    return idx > -1 ? file.name.slice(idx + 1).toLowerCase() : '';
+  }
+
+  function baseName(file) {
+    var n = (file && file.name) || 'documento';
+    var idx = n.lastIndexOf('.');
+    return idx > -1 ? n.slice(0, idx) : n;
+  }
+
+  async function convertirArchivoReal(file, targetOverride) {
+    var ext = getExt(file);
+    var stem = baseName(file);
+
+    // 1. Excel / CSV -> PDF o CSV
+    if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
+      var bufExcel = await file.arrayBuffer();
+      var csvText = '';
+      if (window.XLSX) {
+        var wb = window.XLSX.read(bufExcel, { type: 'array' });
+        var firstSheet = wb.SheetNames[0];
+        csvText = window.XLSX.utils.sheet_to_csv(wb.Sheets[firstSheet]);
+      } else {
+        csvText = new TextDecoder().decode(bufExcel);
+      }
+
+      if (targetOverride === 'csv') {
+        return {
+          blob: new Blob(['\uFEFF' + csvText], { type: 'text/csv;charset=utf-8' }),
+          fileName: stem + '.csv'
+        };
+      }
+
+      if (window.jspdf && window.jspdf.jsPDF) {
+        var doc = new window.jspdf.jsPDF();
+        doc.setFontSize(12);
+        doc.text('Exportado desde ' + file.name, 14, 16);
+        var rows = csvText.split(/\r?\n/).filter(Boolean).slice(0, 60).map(function (r) {
+          return r.split(',').slice(0, 8);
+        });
+        if (typeof doc.autoTable === 'function' && rows.length) {
+          doc.autoTable({ head: [rows[0]], body: rows.slice(1), startY: 22, styles: { fontSize: 8 } });
+        } else {
+          var lines = doc.splitTextToSize(csvText.slice(0, 4000), 180);
+          doc.text(lines, 14, 24);
+        }
+        return {
+          blob: doc.output('blob'),
+          fileName: stem + '.pdf'
+        };
+      }
+
+      return {
+        blob: new Blob(['\uFEFF' + csvText], { type: 'text/csv;charset=utf-8' }),
+        fileName: stem + '.csv'
+      };
+    }
+
+    // 2. Word (DOCX / DOC) -> HTML / PDF / TXT
+    if (ext === 'docx' || ext === 'doc') {
+      var bufDoc = await file.arrayBuffer();
+      var plainText = '';
+
+      if (window.mammoth) {
+        if (targetOverride === 'html') {
+          var hRes = await window.mammoth.convertToHtml({ arrayBuffer: bufDoc });
+          var htmlOut = '<!DOCTYPE html><meta charset="utf-8"><title>' + stem + '</title><body>' + hRes.value + '</body>';
+          return {
+            blob: new Blob([htmlOut], { type: 'text/html;charset=utf-8' }),
+            fileName: stem + '.html'
+          };
+        }
+        var tRes = await window.mammoth.extractRawText({ arrayBuffer: bufDoc });
+        plainText = tRes.value || '';
+      } else {
+        plainText = new TextDecoder().decode(bufDoc).replace(/[^\x20-\x7E\u00C0-\u024F\n\r\t]/g, ' ').trim();
+      }
+
+      if (targetOverride === 'pdf' && window.jspdf && window.jspdf.jsPDF) {
+        var pdfDoc = new window.jspdf.jsPDF();
+        var splitTxt = pdfDoc.splitTextToSize(plainText || 'Documento convertido', 180);
+        pdfDoc.setFontSize(11);
+        pdfDoc.text(splitTxt, 14, 18);
+        return {
+          blob: pdfDoc.output('blob'),
+          fileName: stem + '.pdf'
+        };
+      }
+
+      return {
+        blob: new Blob([plainText || 'Sin texto extraíble'], { type: 'text/plain;charset=utf-8' }),
+        fileName: stem + '.txt'
+      };
+    }
+
+    // 3. PDF -> TXT o PDF optimizado
+    if (ext === 'pdf') {
+      var pdfBytes = await file.arrayBuffer();
+      var extracted = '';
+
+      if (window.pdfjsLib) {
+        try {
+          var loadingTask = window.pdfjsLib.getDocument({ data: pdfBytes });
+          var pdf = await loadingTask.promise;
+          var pagesText = [];
+          for (var p = 1; p <= pdf.numPages; p++) {
+            var page = await pdf.getPage(p);
+            var content = await page.getTextContent();
+            var strings = content.items.map(function (it) { return it.str; }).join(' ');
+            pagesText.push('--- Página ' + p + ' ---\n' + strings);
+          }
+          extracted = pagesText.join('\n\n').trim();
+        } catch (errPdf) {
+          console.warn('Error extrayendo texto de PDF:', errPdf);
+        }
+      }
+
+      if (targetOverride === 'pdf' && window.PDFLib && window.PDFLib.PDFDocument) {
+        var srcDoc = await window.PDFLib.PDFDocument.load(pdfBytes);
+        var outBytes = await srcDoc.save();
+        return {
+          blob: new Blob([outBytes], { type: 'application/pdf' }),
+          fileName: stem + '_optimizado.pdf'
+        };
+      }
+
+      return {
+        blob: new Blob([extracted || ('PDF procesado: ' + file.name)], { type: 'text/plain;charset=utf-8' }),
+        fileName: stem + '.txt'
+      };
+    }
+
+    // 4. Imágenes -> PNG / JPG / WEBP
+    if ((file.type && file.type.indexOf('image/') === 0) || ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].indexOf(ext) > -1) {
+      var outMime = (targetOverride === 'jpeg' || targetOverride === 'jpg')
+        ? 'image/jpeg'
+        : (targetOverride === 'webp' ? 'image/webp' : 'image/png');
+      var outExt = outMime === 'image/jpeg' ? 'jpg' : (outMime === 'image/webp' ? 'webp' : 'png');
+
+      var imgUrl = URL.createObjectURL(file);
+      try {
+        var img = await new Promise(function (resolve, reject) {
+          var im = new Image();
+          im.onload = function () { resolve(im); };
+          im.onerror = reject;
+          im.src = imgUrl;
+        });
+        var canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || img.width || 800;
+        canvas.height = img.naturalHeight || img.height || 600;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        var imgBlob = await new Promise(function (resolve) {
+          canvas.toBlob(resolve, outMime, 0.92);
+        });
+        return {
+          blob: imgBlob || file,
+          fileName: stem + '.' + outExt
+        };
+      } finally {
+        URL.revokeObjectURL(imgUrl);
+      }
+    }
+
+    // 5. Texto / fallback
+    var rawText = await file.text();
+    return {
+      blob: new Blob([rawText], { type: file.type || 'text/plain;charset=utf-8' }),
+      fileName: stem + '_convertido.txt'
+    };
+  }
+
+  async function procesarLoteRapido(fileList) {
+    var list = Array.prototype.slice.call(fileList || []);
+    if (list.length < 4) return false;
+
+    var st = byId('st');
+    var panel = byId('actionsPanel');
+    if (st) {
+      st.className = 'status show';
+      st.innerHTML = '<strong>Modo rápido por lotes (' + list.length + ' archivos)</strong><p>Convirtiendo según formato y descargando...</p>';
+    }
+    if (panel) {
+      panel.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    }
+
+    setRingProgress(0.08, true);
+    var concurrency = 3;
+    var completed = 0;
+    var downloaded = [];
+    var failed = [];
+
+    for (var i = 0; i < list.length; i += concurrency) {
+      var batch = list.slice(i, i + concurrency);
+      await Promise.all(batch.map(async function (file) {
+        try {
+          var res = await convertirArchivoReal(file);
+          triggerBlobDownload(res.blob, res.fileName);
+          downloaded.push(res.fileName);
+        } catch (err) {
+          console.warn('Error convirtiendo ' + file.name + ':', err);
+          failed.push(file.name);
+        } finally {
+          completed += 1;
+          setRingProgress(completed / list.length, completed < list.length);
+        }
+      }));
+    }
+
+    playFeedbackTone(760, 0.14);
+    setTimeout(function () { setRingProgress(0, false); }, 1400);
+
+    if (st) {
+      var html = '<strong>Lote completado (' + downloaded.length + '/' + list.length + ' descargados)</strong>';
+      html += '<p>Archivos descargados: ' + (downloaded.length ? downloaded.join(', ') : 'ninguno') + '.</p>';
+      if (failed.length) {
+        html += '<p>No se pudieron convertir: ' + failed.join(', ') + '.</p>';
+      }
+      st.className = 'status show' + (failed.length && !downloaded.length ? ' error' : '');
+      st.innerHTML = html;
+    }
+
+    return true;
+  }
+
+  window.fcConvertirArchivoReal = convertirArchivoReal;
+  window.fcProcesarLoteRapido = procesarLoteRapido;
+  window.fcDescargarBlob = triggerBlobDownload;
 
   function abrirConvertidorCentrado() {
     var universalSection = byId('universal');
@@ -81,10 +347,6 @@
     return [];
   }
 
-  /**
-   * Feedback interactivo y adaptable a la necesidad del usuario
-   * cuando se pulsa una herramienta o cuando se requiere acción/archivo.
-   */
   window.fcFeedbackAccion = function (nombreHerramienta, categoria, mensajePersonalizado) {
     var st = byId('st');
     var panel = byId('actionsPanel');
@@ -149,10 +411,6 @@
     }
   };
 
-  /**
-   * Intenta cargar un File en el flujo principal de FormatoCircle
-   * usando setFiles() de ui.js o los selectores disponibles.
-   */
   function cargarArchivoExterno(file) {
     if (!file) return;
     ultimoArchivoCompartible = file;
@@ -190,10 +448,6 @@
     }
   }
 
-  /**
-   * Actualiza y muestra la barra para compartir el último archivo generado/seleccionado.
-   * Se llama automáticamente desde dl() en converters/utils.js.
-   */
   window.fcPrepararCompartir = function (blobOrFile, nombreArchivo, mimeType) {
     var shareBar = byId('shareBar');
     var btnNative = byId('btnShareNative');
@@ -246,28 +500,25 @@
           }
         }
 
-        var url = URL.createObjectURL(fileObj);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = nombre;
-        a.click();
-        setTimeout(function () {
-          URL.revokeObjectURL(url);
-        }, 2000);
+        triggerBlobDownload(fileObj, nombre);
       };
     }
   };
 
-  /**
-   * Escucha archivos abiertos desde el sistema (File Handling API en celular/PC)
-   */
   function registrarAperturaArchivos() {
     if ('launchQueue' in window && typeof window.launchQueue.setConsumer === 'function') {
       window.launchQueue.setConsumer(async function (launchParams) {
         if (!launchParams || !launchParams.files || !launchParams.files.length) return;
         try {
-          var file = await launchParams.files[0].getFile();
-          cargarArchivoExterno(file);
+          var filesArr = [];
+          for (var i = 0; i < launchParams.files.length; i++) {
+            filesArr.push(await launchParams.files[i].getFile());
+          }
+          if (filesArr.length >= 4 && typeof window.fcProcesarLoteRapido === 'function') {
+            await window.fcProcesarLoteRapido(filesArr);
+          } else {
+            cargarArchivoExterno(filesArr[0]);
+          }
         } catch (err) {
           console.warn('Error al leer archivo abierto desde el sistema:', err);
         }
@@ -275,9 +526,6 @@
     }
   }
 
-  /**
-   * Recupera archivos enviados desde el menú "Compartir" de Android/celular (share_target)
-   */
   async function leerArchivoCompartidoSW() {
     if (!location.search.includes('shared=1') || !('caches' in window)) return;
     try {
