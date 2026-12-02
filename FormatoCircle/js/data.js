@@ -1,153 +1,97 @@
-/* Datos de categorías, extensiones y detección dinámica de FormatoCircle (js/data.js) */
 (function () {
   'use strict';
 
-  var CATS = [
-    {
-      id: 'pdf',
-      n: 'PDF',
-      e: '📄',
-      c: '#d64545',
-      d: 'Une, divide, extrae texto o convierte páginas de PDF.',
-      a: [
-        'Unir PDF',
-        'Dividir PDF',
-        'PDF a TXT',
-        'PDF a imágenes',
-        'PDF a Word',
-        'PDF a Excel',
-        'Comprimir PDF'
-      ]
-    },
-    {
-      id: 'word',
-      n: 'Word',
-      e: '📝',
-      c: '#2f6fde',
-      d: 'Convierte documentos DOCX/DOC a PDF, TXT o HTML.',
-      a: [
-        'Word a PDF',
-        'Word a TXT',
-        'Word a HTML'
-      ]
-    },
-    {
-      id: 'excel',
-      n: 'Excel',
-      e: '📊',
-      c: '#1e9e62',
-      d: 'Convierte hojas XLSX/XLS/CSV a PDF, CSV, JSON, HTML o XLSX.',
-      a: [
-        'Excel a PDF',
-        'Excel a CSV',
-        'Excel a JSON',
-        'Excel a HTML',
-        'CSV a Excel'
-      ]
-    },
-    {
-      id: 'img',
-      n: 'Imágenes',
-      e: '🖼️',
-      c: '#e08a1e',
-      d: 'Convierte imágenes entre JPG, PNG, WEBP, BMP o arma un PDF.',
-      a: [
-        'JPG a PNG',
-        'PNG a JPG',
-        'WEBP a JPG',
-        'BMP a JPG',
-        'Imagen a PDF'
-      ]
-    },
-    {
-      id: 'dni',
-      n: 'DNI',
-      e: '🪪',
-      c: '#7a4fd6',
-      d: 'Organiza frente y reverso de DNI o documentos en formato listo para imprimir.',
-      a: [
-        'DNI a A4',
-        'Tarjetas a A4'
-      ]
-    },
-    {
-      id: 'otros',
-      n: 'MP3 / MP4 y Otros',
-      e: '🎵',
-      c: '#5b6b7a',
-      d: 'Trabaja con audio MP3, video MP4, paquetes ZIP y otros formatos variados.',
-      a: [
-        'MP3 / MP4 info y formato',
-        'Extraer audio / recortar MP3',
-        'Preparar clip MP4',
-        'Crear ZIP',
-        'Ver contenido ZIP',
-        'Inspeccionar otros formatos'
-      ]
-    }
+  window.CATS = [
+    { id: 'pdf', n: 'PDF', e: '📄', c: '#d93829', d: 'Extrae texto u optimiza documentos PDF.', a: ['PDF a TXT', 'Optimizar PDF', 'Enlace de archivo'] },
+    { id: 'word', n: 'Word', e: '📝', c: '#2563eb', d: 'Convierte DOCX o DOC a TXT, HTML o PDF.', a: ['Word a TXT', 'Word a HTML', 'Word a PDF'] },
+    { id: 'excel', n: 'Excel', e: '📊', c: '#15803d', d: 'Exporta hojas XLSX, XLS o CSV a PDF o CSV.', a: ['Excel a PDF', 'Excel a CSV', 'Enlace de archivo'] },
+    { id: 'img', n: 'Imágenes', e: '🖼️', c: '#c026d3', d: 'Convierte imágenes entre PNG, JPG y WEBP.', a: ['Imagen a PNG', 'Imagen a JPG', 'Imagen a WEBP'] },
+    { id: 'zip', n: 'ZIP y Otros', e: '📦', c: '#d97706', d: 'Procesa archivos comprimidos o texto.', a: ['Convertir archivo', 'Enlace multimedia'] }
   ];
 
-  var EXT = {
+  window.EXT = {
     pdf: 'pdf',
     doc: 'word',
     docx: 'word',
     xls: 'excel',
     xlsx: 'excel',
     csv: 'excel',
+    png: 'img',
     jpg: 'img',
     jpeg: 'img',
-    png: 'img',
     webp: 'img',
-    gif: 'img',
     bmp: 'img',
-    mp3: 'otros',
-    mp4: 'otros',
-    wav: 'otros',
-    ogg: 'otros',
-    m4a: 'otros',
-    avi: 'otros',
-    mkv: 'otros',
-    webm: 'otros',
-    zip: 'otros',
-    rar: 'otros',
-    '7z': 'otros',
-    txt: 'otros',
-    json: 'otros',
-    xml: 'otros',
-    md: 'otros',
-    html: 'otros'
+    gif: 'img',
+    zip: 'zip',
+    txt: 'zip'
   };
 
-  function fcGetExtension(fileOrName) {
-    if (!fileOrName) return '';
-    var raw = typeof fileOrName === 'string' ? fileOrName : (fileOrName.name || '');
-    var clean = String(raw).trim().toLowerCase();
-    var dotIdx = clean.lastIndexOf('.');
-    if (dotIdx <= 0 || dotIdx === clean.length - 1) return '';
-    return clean.slice(dotIdx + 1);
-  }
+  window.FC_FORMATS_BY_EXT = {
+    xlsx: [
+      { value: 'pdf', label: 'PDF (.pdf)' },
+      { value: 'csv', label: 'CSV (.csv)' }
+    ],
+    xls: [
+      { value: 'pdf', label: 'PDF (.pdf)' },
+      { value: 'csv', label: 'CSV (.csv)' }
+    ],
+    csv: [
+      { value: 'pdf', label: 'PDF (.pdf)' },
+      { value: 'csv', label: 'CSV (.csv)' }
+    ],
+    docx: [
+      { value: 'txt', label: 'Texto plano (.txt)' },
+      { value: 'html', label: 'HTML (.html)' },
+      { value: 'pdf', label: 'PDF (.pdf)' }
+    ],
+    doc: [
+      { value: 'txt', label: 'Texto plano (.txt)' },
+      { value: 'html', label: 'HTML (.html)' },
+      { value: 'pdf', label: 'PDF (.pdf)' }
+    ],
+    pdf: [
+      { value: 'txt', label: 'Texto plano (.txt)' },
+      { value: 'pdf', label: 'PDF optimizado (.pdf)' }
+    ],
+    png: [
+      { value: 'jpg', label: 'JPG (.jpg)' },
+      { value: 'webp', label: 'WEBP (.webp)' },
+      { value: 'png', label: 'PNG (.png)' }
+    ],
+    jpg: [
+      { value: 'png', label: 'PNG (.png)' },
+      { value: 'webp', label: 'WEBP (.webp)' },
+      { value: 'jpg', label: 'JPG (.jpg)' }
+    ],
+    jpeg: [
+      { value: 'png', label: 'PNG (.png)' },
+      { value: 'webp', label: 'WEBP (.webp)' },
+      { value: 'jpg', label: 'JPG (.jpg)' }
+    ],
+    webp: [
+      { value: 'png', label: 'PNG (.png)' },
+      { value: 'jpg', label: 'JPG (.jpg)' },
+      { value: 'webp', label: 'WEBP (.webp)' }
+    ]
+  };
 
-  function fcGetCategoriaPorExt(ext) {
-    var cleanExt = String(ext || '').replace(/^\./, '').toLowerCase();
-    var catId = EXT[cleanExt];
-    if (!catId) return null;
-    return CATS.find(function (c) { return c.id === catId; }) || null;
-  }
+  window.fcGetExtension = function (file) {
+    if (!file || !file.name) return '';
+    var idx = file.name.lastIndexOf('.');
+    return idx > -1 ? file.name.slice(idx + 1).trim().toLowerCase() : '';
+  };
 
-  function fcGetAccionesPorExt(ext, fileCount) {
-    var count = Number(fileCount) || 1;
-    var cat = fcGetCategoriaPorExt(ext);
-    var actions = cat && Array.isArray(cat.a) ? cat.a.slice() : [];
-
-    if (count > 1 && actions.indexOf('Crear ZIP') === -1) {
-      actions.push('Crear ZIP');
-    }
-    return actions;
-  }
-
-  window.CATS = CATS;
-  window.EXT = EXT;
-  window.fcGetExtension = fcGetExtension;
-  window.fcGetCategoriaPorExt = fcGetCategoriaPorExt;
-  window.fcGetAccionesPorExt = fcGetAccionesPorExt;
+  window.H = {
+    'PDF a TXT': { target: 'txt' },
+    'Optimizar PDF': { target: 'pdf' },
+    'Word a TXT': { target: 'txt' },
+    'Word a HTML': { target: 'html' },
+    'Word a PDF': { target: 'pdf' },
+    'Excel a PDF': { target: 'pdf' },
+    'Excel a CSV': { target: 'csv' },
+    'Imagen a PNG': { target: 'png' },
+    'Imagen a JPG': { target: 'jpg' },
+    'Imagen a WEBP': { target: 'webp' },
+    'Convertir archivo': { target: null }
+  };
 })();
