@@ -3,6 +3,65 @@
 
   var currentFiles = [];
 
+  var DEFAULT_FORMATS = {
+    xlsx: [
+      { value: 'pdf', label: 'PDF (.pdf)' },
+      { value: 'csv', label: 'CSV (.csv)' }
+    ],
+    xls: [
+      { value: 'pdf', label: 'PDF (.pdf)' },
+      { value: 'csv', label: 'CSV (.csv)' }
+    ],
+    csv: [
+      { value: 'pdf', label: 'PDF (.pdf)' },
+      { value: 'csv', label: 'CSV (.csv)' }
+    ],
+    docx: [
+      { value: 'txt', label: 'Texto plano (.txt)' },
+      { value: 'html', label: 'HTML (.html)' },
+      { value: 'pdf', label: 'PDF (.pdf)' }
+    ],
+    doc: [
+      { value: 'txt', label: 'Texto plano (.txt)' },
+      { value: 'html', label: 'HTML (.html)' },
+      { value: 'pdf', label: 'PDF (.pdf)' }
+    ],
+    pdf: [
+      { value: 'txt', label: 'Texto plano (.txt)' },
+      { value: 'pdf', label: 'PDF optimizado (.pdf)' }
+    ],
+    png: [
+      { value: 'jpg', label: 'JPG (.jpg)' },
+      { value: 'webp', label: 'WEBP (.webp)' },
+      { value: 'png', label: 'PNG (.png)' }
+    ],
+    jpg: [
+      { value: 'png', label: 'PNG (.png)' },
+      { value: 'webp', label: 'WEBP (.webp)' },
+      { value: 'jpg', label: 'JPG (.jpg)' }
+    ],
+    jpeg: [
+      { value: 'png', label: 'PNG (.png)' },
+      { value: 'webp', label: 'WEBP (.webp)' },
+      { value: 'jpg', label: 'JPG (.jpg)' }
+    ],
+    webp: [
+      { value: 'png', label: 'PNG (.png)' },
+      { value: 'jpg', label: 'JPG (.jpg)' },
+      { value: 'webp', label: 'WEBP (.webp)' }
+    ],
+    bmp: [
+      { value: 'png', label: 'PNG (.png)' },
+      { value: 'jpg', label: 'JPG (.jpg)' },
+      { value: 'webp', label: 'WEBP (.webp)' }
+    ],
+    gif: [
+      { value: 'png', label: 'PNG (.png)' },
+      { value: 'jpg', label: 'JPG (.jpg)' },
+      { value: 'webp', label: 'WEBP (.webp)' }
+    ]
+  };
+
   function byId(id) {
     return document.getElementById(id);
   }
@@ -10,10 +69,28 @@
   function getExt(file) {
     if (!file || !file.name) return '';
     if (typeof window.fcGetExtension === 'function') {
-      return window.fcGetExtension(file);
+      return String(window.fcGetExtension(file) || '').toLowerCase();
     }
     var idx = file.name.lastIndexOf('.');
-    return idx > -1 ? file.name.slice(idx + 1).toLowerCase() : '';
+    return idx > -1 ? file.name.slice(idx + 1).trim().toLowerCase() : '';
+  }
+
+  function getFormatsForFile(file) {
+    var ext = getExt(file);
+    var customMap = (typeof window.FC_FORMATS_BY_EXT === 'object' && window.FC_FORMATS_BY_EXT) ? window.FC_FORMATS_BY_EXT : {};
+    if (Array.isArray(customMap[ext]) && customMap[ext].length) {
+      return customMap[ext];
+    }
+    if (Array.isArray(DEFAULT_FORMATS[ext]) && DEFAULT_FORMATS[ext].length) {
+      return DEFAULT_FORMATS[ext];
+    }
+    if (file && file.type && file.type.indexOf('image/') === 0) {
+      return DEFAULT_FORMATS.png;
+    }
+    return [
+      { value: 'txt', label: 'Texto plano (.txt)' },
+      { value: 'pdf', label: 'PDF (.pdf)' }
+    ];
   }
 
   function populateFormats(fileList) {
@@ -34,13 +111,7 @@
       return;
     }
 
-    var ext = getExt(fileList[0]);
-    var map = window.FC_FORMATS_BY_EXT || {};
-    var options = map[ext] || [
-      { value: 'txt', label: 'Texto (.txt)' },
-      { value: 'pdf', label: 'PDF (.pdf)' }
-    ];
-
+    var options = getFormatsForFile(fileList[0]);
     options.forEach(function (item) {
       var opt = document.createElement('option');
       opt.value = item.value;
@@ -53,11 +124,12 @@
     }
     btn.disabled = false;
 
+    var ext = getExt(fileList[0]);
     if (status) {
       status.className = 'status show';
       status.textContent = fileList.length > 1
-        ? fileList.length + ' archivos listos (base .' + (ext || 'archivo') + '). Selecciona el formato y convierte.'
-        : 'Archivo "' + fileList[0].name + '" listo. Formato sugerido: ' + select.options[0].textContent + '.';
+        ? fileList.length + ' archivos listos (base .' + (ext || 'archivo') + '). Elige formato y convierte.'
+        : 'Archivo "' + fileList[0].name + '" listo. Formato seleccionado: ' + select.options[0].textContent + '.';
     }
   }
 
@@ -127,7 +199,27 @@
     }
   }
 
+  function initUniversalControls() {
+    var uInput = byId('universalFile');
+    var cBtn = byId('convertUniversal');
+    if (uInput && !uInput.dataset.uBound) {
+      uInput.dataset.uBound = '1';
+      uInput.addEventListener('change', function (e) {
+        if (!e.target.files || !e.target.files.length) return;
+        syncFiles(e.target.files, null);
+        if (typeof window.setFiles === 'function') {
+          window.setFiles(e.target.files);
+        }
+      });
+    }
+    if (cBtn && !cBtn.dataset.uBound) {
+      cBtn.dataset.uBound = '1';
+      cBtn.addEventListener('click', handleConvertClick);
+    }
+  }
+
   window.openUniversal = function () {
+    initUniversalControls();
     var sec = byId('universal');
     var toggle = byId('universalBtn');
     if (sec) {
@@ -139,6 +231,7 @@
   };
 
   window.openConverter = function (toolName, fileList) {
+    initUniversalControls();
     var handler = window.H && window.H[toolName];
     var target = handler && handler.target ? handler.target : null;
     if (fileList && fileList.length) {
@@ -148,22 +241,13 @@
   };
 
   window.fcSyncUniversalFiles = function (fileList) {
+    initUniversalControls();
     syncFiles(fileList, null);
   };
 
-  document.addEventListener('DOMContentLoaded', function () {
-    var uInput = byId('universalFile');
-    var cBtn = byId('convertUniversal');
-    if (uInput) {
-      uInput.addEventListener('change', function (e) {
-        syncFiles(e.target.files, null);
-        if (typeof window.setFiles === 'function' && e.target.files && e.target.files.length) {
-          window.setFiles(e.target.files);
-        }
-      });
-    }
-    if (cBtn) {
-      cBtn.addEventListener('click', handleConvertClick);
-    }
-  });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initUniversalControls);
+  } else {
+    initUniversalControls();
+  }
 })();
