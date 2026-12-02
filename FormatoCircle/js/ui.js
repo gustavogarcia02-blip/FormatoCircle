@@ -34,6 +34,20 @@
     return saved === null ? true : saved === '1';
   }
 
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function centerElement(el) {
+    if (!el || typeof el.scrollIntoView !== 'function') return;
+    try {
+      el.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'center'
+      });
+    } catch (e) {}
+  }
+
   function playTone(baseFreq, durationMs, type, volume) {
     if (!isSoundOn()) return;
     try {
@@ -78,9 +92,7 @@
 
   function pulseRing() {
     var ring = $('ring');
-    if (!ring) return;
-    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return;
+    if (!ring || prefersReducedMotion()) return;
     ring.classList.remove('pulse-wave');
     void ring.offsetWidth;
     ring.classList.add('pulse-wave');
@@ -110,6 +122,67 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function showToolFeedback(toolName, detailText) {
+    var st = $('st');
+    var panel = $('actionsPanel');
+    if (!st) return;
+
+    var hasFiles = Array.isArray(files) && files.length > 0;
+    var catLabel = cur && cur.n ? cur.n : 'General';
+
+    st.className = 'status show';
+    st.innerHTML = '';
+
+    var heading = document.createElement('strong');
+    heading.textContent = toolName + ' · ' + catLabel;
+    st.appendChild(heading);
+
+    var p = document.createElement('p');
+    p.style.margin = '6px 0 10px';
+    if (detailText) {
+      p.textContent = detailText;
+    } else if (hasFiles) {
+      var names = files.map(function (f) { return f.name; }).join(', ');
+      p.textContent = 'Archivo seleccionado (' + names + '). Puedes abrir el Convertidor para procesar o cambiar el formato.';
+    } else {
+      p.textContent = 'Selecciona un archivo para ejecutar "' + toolName + '" o abre el Convertidor universal.';
+    }
+    st.appendChild(p);
+
+    var btns = document.createElement('div');
+    btns.className = 'result-actions';
+
+    var pickBtn = document.createElement('button');
+    pickBtn.type = 'button';
+    pickBtn.className = 'pill';
+    pickBtn.textContent = hasFiles ? 'Cambiar archivo' : 'Elegir archivo';
+    pickBtn.addEventListener('click', function () {
+      playTone(587.33, 45, 'triangle', 0.045);
+      if ($('file')) $('file').click();
+    });
+
+    var convBtn = document.createElement('button');
+    convBtn.type = 'button';
+    convBtn.className = 'pill';
+    convBtn.textContent = 'Abrir Convertidor';
+    convBtn.addEventListener('click', function () {
+      playTone(659.25, 50, 'triangle', 0.045);
+      if (typeof window.openUniversal === 'function') {
+        window.openUniversal();
+      } else if ($('universal')) {
+        $('universal').hidden = false;
+        if ($('universalBtn')) $('universalBtn').setAttribute('aria-expanded', 'true');
+        centerElement($('universal'));
+      }
+    });
+
+    btns.appendChild(pickBtn);
+    btns.appendChild(convBtn);
+    st.appendChild(btns);
+
+    centerElement(panel);
   }
 
   function build() {
@@ -143,12 +216,15 @@
 
     ring.querySelectorAll('.sec').forEach(function (g) {
       var freq = parseFloat(g.dataset.freq) || 587.33;
-      var go = function () {
+      var go = function (ev) {
         var cat = window.CATS[+g.dataset.i];
         if (cat) {
           playTone(freq * 1.12, 70, 'triangle', 0.065);
           pulseRing();
           pick(cat.id);
+          if (ev && ev.type === 'keydown' && typeof g.blur === 'function') {
+            g.blur();
+          }
         }
       };
       g.addEventListener('pointerenter', function () {
@@ -158,7 +234,7 @@
       g.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          go();
+          go(e);
         }
       });
     });
@@ -210,6 +286,10 @@
 
     if ($('pt')) $('pt').textContent = cur.n;
     if ($('pd')) $('pd').textContent = cur.d;
+    if ($('st')) {
+      $('st').className = 'status';
+      $('st').textContent = '';
+    }
 
     var acts = $('acts');
     if (acts) {
@@ -218,7 +298,7 @@
         var ready = !!handlers[name] || name === 'Enlace multimedia' || name === 'Enlace de archivo';
         return '<button type="button" class="act' + (ready ? '' : ' soon') +
           '" style="background:' + escapeXml(cur.c || '#2f6fde') + '" data-i="' + i +
-          '" title="' + (ready ? 'Disponible' : 'No disponible en esta versión') + '">' +
+          '" title="' + (ready ? 'Disponible' : 'Selecciona un archivo o abre el Convertidor') + '">' +
           escapeXml(name) + '</button>';
       }).join('');
       acts.hidden = false;
@@ -232,6 +312,8 @@
         });
       });
     }
+
+    centerElement($('actionsPanel'));
   }
 
   function setFiles(list) {
@@ -263,6 +345,7 @@
           ? 'No hay una categoría automática para .' + ext + '. Prueba el Convertidor universal.'
           : 'Archivo sin extensión detectada. Prueba el Convertidor universal.';
       }
+      showToolFeedback(f.name, 'Formato .' + (ext || 'desconocido') + ' detectado. Abre el Convertidor para elegir el formato de salida.');
     }
   }
 
@@ -282,43 +365,35 @@
     if (name === 'Enlace multimedia' || name === 'Enlace de archivo') {
       var rawUrl = window.prompt('Pega el enlace (URL) del archivo o recurso multimedia:');
       if (!rawUrl || !String(rawUrl).trim()) {
-        if ($('st')) {
-          $('st').className = 'status show';
-          $('st').textContent = 'Operación de enlace cancelada.';
-        }
+        showToolFeedback(name, 'Operación de enlace cancelada.');
         return;
       }
       var cleanUrl = String(rawUrl).trim();
       try {
         var parsed = new URL(cleanUrl);
-        if ($('st')) {
-          $('st').className = 'status show';
-          $('st').textContent = 'Enlace listo: ' + parsed.href + '. Si el servidor permite acceso directo (CORS), puedes abrirlo o procesarlo.';
-        }
         addRecent(name);
+        showToolFeedback(name, 'Enlace listo: ' + parsed.href + '. Si el servidor permite acceso directo (CORS), puedes abrirlo o procesarlo.');
       } catch (e) {
-        if ($('st')) {
-          $('st').className = 'status show error';
-          $('st').textContent = 'El enlace ingresado no tiene un formato URL válido.';
-        }
+        showToolFeedback(name, 'El enlace ingresado no tiene un formato URL válido.');
+        if ($('st')) $('st').className = 'status show error';
       }
       return;
     }
 
     var handlers = typeof window.H === 'object' && window.H ? window.H : {};
     if (!handlers[name]) {
-      var st = $('st');
-      if (st) {
-        st.className = 'status show';
-        st.textContent = 'Esta herramienta todavía no está disponible.';
-      }
+      showToolFeedback(name);
       return;
     }
+
     if (typeof window.openConverter === 'function') {
       window.openConverter(name, files);
       addRecent(name);
     } else if (!files.length && $('file')) {
       $('file').click();
+      showToolFeedback(name);
+    } else {
+      showToolFeedback(name);
     }
   }
 
@@ -419,9 +494,8 @@
         if (href === '#' || href === '') {
           e.preventDefault();
           var installed = await triggerAppInstall();
-          if (!installed && $('st')) {
-            $('st').className = 'status show';
-            $('st').textContent = 'Usa el botón "Instalar app" o el ícono de instalar en la barra del navegador para agregar FormatoCircle en tu PC.';
+          if (!installed) {
+            showToolFeedback('Instalar en PC', 'Usa el botón "Instalar app" o el ícono de instalar en la barra del navegador para agregar FormatoCircle en tu PC.');
           }
         }
       });
@@ -433,10 +507,7 @@
         var href = apkLink.getAttribute('href') || '';
         if (href === '#' || href === '') {
           e.preventDefault();
-          if ($('st')) {
-            $('st').className = 'status show';
-            $('st').textContent = 'En Android, abre formatocircle.vercel.app en Chrome y toca "Instalar aplicación" desde el menú (⋮) mientras publicas el .apk.';
-          }
+          showToolFeedback('Instalar en Android', 'En Android, abre formatocircle.vercel.app en Chrome y toca "Instalar aplicación" desde el menú (⋮) mientras publicas el .apk.');
         }
       });
     }
@@ -453,6 +524,7 @@
           var willOpen = universalPanel.hidden;
           universalPanel.hidden = !willOpen;
           universalBtn.setAttribute('aria-expanded', String(willOpen));
+          if (willOpen) centerElement(universalPanel);
         }
       });
     }
