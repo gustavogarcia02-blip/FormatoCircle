@@ -77,12 +77,11 @@ h1{
   height:28px;
   border-radius:50%;
   background:conic-gradient(
-    var(--pdf) 0 54deg,
-    var(--word) 0 108deg,
-    var(--excel) 0 162deg,
-    var(--img) 0 216deg,
-    var(--media) 0 265deg,
-    var(--dni) 0 312deg,
+    var(--pdf) 0 60deg,
+    var(--word) 0 120deg,
+    var(--excel) 0 180deg,
+    var(--img) 0 240deg,
+    var(--dni) 0 300deg,
     var(--otros) 0 360deg
   );
   box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 28%,transparent);
@@ -151,7 +150,7 @@ main{
   cursor:pointer;
   transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .2s ease,filter .2s ease;
   transform-origin:180px 180px;
-  opacity:.9;
+  opacity:.92;
 }
 .sec path{
   transition:filter .2s ease,stroke-width .2s ease;
@@ -173,10 +172,14 @@ main{
   fill:#fff;
   font-family:Figtree,system-ui,-apple-system,sans-serif;
   font-weight:700;
+  font-size:10.5px;
   text-anchor:middle;
   dominant-baseline:middle;
   pointer-events:none;
   user-select:none;
+}
+.sec text tspan{
+  text-anchor:middle;
 }
 
 /* ---------- Círculo central ---------- */
@@ -409,6 +412,7 @@ footer{text-align:center;padding:12px 18px 28px;color:var(--mute);font-size:.78r
   main{padding:6px 12px 28px}
   .panel{padding:14px;border-radius:18px}
   .universal-head{flex-direction:column}
+  .sec text{font-size:9.5px}
 }
 
 .result-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
