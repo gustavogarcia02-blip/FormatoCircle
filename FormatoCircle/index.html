@@ -5,47 +5,17 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>FormatoCircle | Convertidor y herramientas de archivos</title>
   <meta name="description" content="Convierte, organiza y comparte PDF, imágenes, Word, Excel y ZIP desde tu navegador, celular o PC con FormatoCircle.">
-  <meta name="keywords" content="convertidor de archivos, PDF a Word, Word a PDF, convertir imagen, ZIP, FormatoCircle, PWA">
-  <meta name="author" content="GUSTAVO ALONSO GARCIA SILUPU">
+  <meta name="author" content="GUSTAVO ALONSO G">
   <meta name="theme-color" content="#2f6fde">
-  <meta name="google-site-verification" content="3Nd48vw0uUhALk1SdEQUDtU4D4TD7fD1pAjeM9Zlk8Q">
-  <link rel="canonical" href="https://formatocircle.vercel.app/">
-  <link rel="me" href="https://github.com/gustavogarcia02-solu">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://formatocircle.vercel.app/">
-  <meta property="og:title" content="FormatoCircle | Convertidor y herramientas de archivos">
-  <meta property="og:description" content="Convierte archivos al instante y compártelos por WhatsApp, Gmail o descárgalos en tu dispositivo.">
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon.svg">
   <link rel="stylesheet" href="css/styles.css">
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "FormatoCircle",
-    "url": "https://formatocircle.vercel.app/",
-    "applicationCategory": "UtilitiesApplication",
-    "operatingSystem": "All",
-    "author": {
-      "@type": "Person",
-      "name": "GUSTAVO ALONSO GARCIA SILUPU",
-      "alternateName": "gustavogarcia02-solu",
-      "url": "https://github.com/gustavogarcia02-solu",
-      "sameAs": [
-        "https://github.com/gustavogarcia02-solu"
-      ]
-    }
-  }
-  </script>
 </head>
-<body data-app-name="FormatoCircle" data-app-version="2.1" data-app-url="https://formatocircle.vercel.app/">
+<body>
   <header>
     <h1><span class="logo" aria-hidden="true"></span>FormatoCircle</h1>
     <nav class="tools" aria-label="Herramientas principales">
       <button class="pill" id="universalBtn" type="button" aria-controls="universal" aria-expanded="false">Convertidor</button>
       <button class="pill" id="install" hidden type="button">Instalar app</button>
-      <button class="pill" id="theme" type="button">🌙 Tema</button>
+      <button class="pill" id="theme" type="button" aria-label="Cambiar a tema oscuro" title="Cambiar a tema oscuro">🌙</button>
     </nav>
   </header>
 
@@ -71,7 +41,6 @@
       <p id="pd">Toca un sector del círculo o suelta un archivo para ver las herramientas.</p>
       <div class="acts" id="acts" hidden></div>
       <div class="status" id="st" role="status"></div>
-      <!-- Contenedor para botones rápidos: Compartir (WhatsApp / Gmail / Nativo) -->
       <div class="share-bar" id="shareBar" hidden>
         <button class="pill" id="btnShareNative" type="button">Compartir archivo</button>
         <a class="pill" id="btnShareWhatsApp" href="#" target="_blank" rel="noopener noreferrer">WhatsApp</a>
@@ -104,26 +73,18 @@
   </main>
 
   <footer>
-    <span>FormatoCircle · Versión 2.1</span>
-    <span id="downloadLinks"></span>
+    <span>FormatoCircle · GUSTAVO ALONSO G</span>
   </footer>
 
-  <!-- Librerías externas: se descargan desde CDN cuando hay conexión. -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer onload="if(window.pdfjsLib&&window.pdfjsLib.GlobalWorkerOptions){window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js" defer></script>
   <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js" defer></script>
 
-  <!-- Scripts de la aplicación -->
   <script src="js/data.js" defer></script>
-  <script src="converters/utils.js" defer></script>
-  <script src="converters/zip.js" defer></script>
-  <script src="converters/pdf.js" defer></script>
-  <script src="converters/imagenes.js" defer></script>
-  <script src="converters/documents.js" defer></script>
   <script src="js/universal.js" defer></script>
   <script src="js/ui.js" defer></script>
   <script src="js/main.js" defer></script>
