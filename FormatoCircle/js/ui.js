@@ -124,6 +124,31 @@
       .replace(/'/g, '&#39;');
   }
 
+  function syncThemeLabel() {
+    var btn = $('theme');
+    if (!btn) return;
+    var isDark = document.documentElement.dataset.theme === 'dark' ||
+      (!document.documentElement.dataset.theme &&
+        window.matchMedia &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches);
+    btn.textContent = isDark ? '☀️ Tema' : '🌙 Tema';
+    btn.setAttribute('aria-label', isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro');
+  }
+
+  function syncConverterInputs(list) {
+    var inputs = [$('universalFile'), $('modalFile')];
+    if (typeof DataTransfer === 'undefined') return;
+    inputs.forEach(function (inp) {
+      if (!inp) return;
+      try {
+        var dt = new DataTransfer();
+        list.forEach(function (item) { dt.items.add(item); });
+        inp.files = dt.files;
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (e) {}
+    });
+  }
+
   function showToolFeedback(toolName, detailText) {
     var st = $('st');
     var panel = $('actionsPanel');
@@ -206,7 +231,7 @@
       h += '<g class="sec" id="s-' + escapeXml(c.id) + '" tabindex="0" role="button" aria-pressed="false" aria-label="' +
         escapeXml(c.n) + '" data-i="' + i + '" data-freq="' + freq + '">' +
         '<path d="' + arc(i, total) + '" fill="' + escapeXml(c.c || '#2f6fde') + '"/>' +
-        '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle" dominant-baseline="middle" fill="#ffffff" font-weight="600" pointer-events="none">' +
+        '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="middle" dominant-baseline="central" fill="#ffffff" font-weight="700" pointer-events="none">' +
         '<tspan class="em" x="' + x.toFixed(1) + '" dy="-0.55em" font-size="14">' + escapeXml(c.e || '') + '</tspan>' +
         '<tspan x="' + x.toFixed(1) + '" dy="1.25em" font-size="' + fontSize + '">' + escapeXml(label) + '</tspan>' +
         '</text>' +
@@ -321,6 +346,15 @@
     if (!files.length) return;
     playTone(698.46, 75, 'sine', 0.055);
 
+    syncConverterInputs(files);
+
+    if (files.length >= 4 && typeof window.fcProcesarLoteRapido === 'function') {
+      if ($('dropT')) $('dropT').textContent = files.length + ' archivos';
+      if ($('dropS')) $('dropS').textContent = 'Convirtiendo y descargando...';
+      window.fcProcesarLoteRapido(files);
+      return;
+    }
+
     var f = files[0];
     var ext = typeof window.fcGetExtension === 'function'
       ? window.fcGetExtension(f)
@@ -380,16 +414,31 @@
       return;
     }
 
+    if (typeof window.openConverter === 'function') {
+      window.openConverter(name, files);
+      addRecent(name);
+      return;
+    }
+
+    if (files.length && typeof window.fcConvertirArchivoReal === 'function' && typeof window.fcDescargarBlob === 'function') {
+      try {
+        var converted = await window.fcConvertirArchivoReal(files[0]);
+        window.fcDescargarBlob(converted.blob, converted.fileName);
+        addRecent(name);
+        showToolFeedback(name, 'Archivo convertido y descargado: ' + converted.fileName);
+        return;
+      } catch (err) {
+        console.warn('Error al convertir archivo:', err);
+      }
+    }
+
     var handlers = typeof window.H === 'object' && window.H ? window.H : {};
     if (!handlers[name]) {
       showToolFeedback(name);
       return;
     }
 
-    if (typeof window.openConverter === 'function') {
-      window.openConverter(name, files);
-      addRecent(name);
-    } else if (!files.length && $('file')) {
+    if (!files.length && $('file')) {
       $('file').click();
       showToolFeedback(name);
     } else {
@@ -441,6 +490,7 @@
     if (savedTheme) {
       document.documentElement.dataset.theme = savedTheme;
     }
+    syncThemeLabel();
 
     var themeBtn = $('theme');
     if (themeBtn && !themeBtn.dataset.uiBound) {
@@ -453,6 +503,7 @@
           : window.matchMedia('(prefers-color-scheme: dark)').matches;
         root.dataset.theme = dark ? 'light' : 'dark';
         writeStorage('fc-theme', root.dataset.theme);
+        syncThemeLabel();
       });
     }
 
