@@ -148,6 +148,9 @@
   }
 
   function syncConverterInputs(list) {
+    if (typeof window.fcSyncUniversalFiles === 'function') {
+      window.fcSyncUniversalFiles(list);
+    }
     var inputs = [$('universalFile'), $('modalFile')];
     document.querySelectorAll('.converter-modal input[type="file"], #universal input[type="file"]').forEach(function (el) {
       if (inputs.indexOf(el) === -1) inputs.push(el);
@@ -159,7 +162,6 @@
         var dt = new DataTransfer();
         list.forEach(function (item) { dt.items.add(item); });
         inp.files = dt.files;
-        inp.dispatchEvent(new Event('change', { bubbles: true }));
       } catch (e) {}
     });
   }
