@@ -149,6 +149,9 @@
 
   function syncConverterInputs(list) {
     var inputs = [$('universalFile'), $('modalFile')];
+    document.querySelectorAll('.converter-modal input[type="file"], #universal input[type="file"]').forEach(function (el) {
+      if (inputs.indexOf(el) === -1) inputs.push(el);
+    });
     if (typeof DataTransfer === 'undefined') return;
     inputs.forEach(function (inp) {
       if (!inp) return;
