@@ -4,6 +4,7 @@
 
   var ultimoArchivoCompartible = null;
   var SOUND_KEY = 'fc_sound_enabled';
+  var lastSoundTime = 0;
 
   function byId(id) {
     if (typeof window.$ === 'function') {
@@ -21,6 +22,33 @@
     }
   }
 
+  function playFeedbackTone(freq, duration) {
+    if (!isSoundEnabled()) return;
+    var nowMs = Date.now();
+    if (nowMs - lastSoundTime < 90) return;
+    lastSoundTime = nowMs;
+
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var ctx = window.__fcAudioCtx || new AudioCtx();
+      window.__fcAudioCtx = ctx;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(function () {});
+      }
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq || 520, ctx.currentTime);
+      gain.gain.setValueAtTime(0.03, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + (duration || 0.12));
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + (duration || 0.12));
+    } catch (e) {}
+  }
+
   function setSoundEnabled(enabled) {
     try {
       localStorage.setItem(SOUND_KEY, enabled ? '1' : '0');
@@ -30,9 +58,116 @@
       btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
       btn.textContent = enabled ? 'Sonido: ON' : 'Sonido: OFF';
     }
+    if (enabled) {
+      playFeedbackTone(640, 0.1);
+    }
   }
 
   window.fcIsSoundEnabled = isSoundEnabled;
+
+  function prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function abrirConvertidorCentrado() {
+    var universalSection = byId('universal');
+    var universalBtn = byId('universalBtn');
+    if (typeof window.openUniversal === 'function') {
+      window.openUniversal();
+    } else if (universalSection) {
+      universalSection.hidden = false;
+      if (universalBtn) universalBtn.setAttribute('aria-expanded', 'true');
+    }
+    if (universalSection) {
+      universalSection.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'center'
+      });
+    }
+  }
+
+  function obtenerArchivosActuales() {
+    var fileInput = byId('file');
+    var universalInput = byId('universalFile');
+    if (fileInput && fileInput.files && fileInput.files.length) {
+      return Array.prototype.slice.call(fileInput.files);
+    }
+    if (universalInput && universalInput.files && universalInput.files.length) {
+      return Array.prototype.slice.call(universalInput.files);
+    }
+    if (ultimoArchivoCompartible) {
+      return [ultimoArchivoCompartible];
+    }
+    return [];
+  }
+
+  /**
+   * Feedback interactivo y adaptable a la necesidad del usuario
+   * cuando se pulsa una herramienta o cuando se requiere acción/archivo.
+   */
+  window.fcFeedbackAccion = function (nombreHerramienta, categoria, mensajePersonalizado) {
+    var st = byId('st');
+    var panel = byId('actionsPanel');
+    if (!st) return;
+
+    var archivos = obtenerArchivosActuales();
+    var catTitulo = categoria && categoria.n ? categoria.n : 'General';
+    var tituloAccion = nombreHerramienta || 'Herramienta';
+
+    st.className = 'status show';
+    st.innerHTML = '';
+
+    var strong = document.createElement('strong');
+    strong.textContent = tituloAccion + ' · ' + catTitulo;
+    st.appendChild(strong);
+
+    var desc = document.createElement('p');
+    desc.style.margin = '6px 0 10px';
+    if (mensajePersonalizado) {
+      desc.textContent = mensajePersonalizado;
+    } else if (archivos.length > 0) {
+      var nombres = archivos.map(function (f) { return f.name; }).join(', ');
+      desc.textContent = 'Archivo listo (' + nombres + '). Puedes convertirlo o procesarlo desde el Convertidor.';
+    } else {
+      desc.textContent = 'Selecciona o arrastra un archivo compatible para usar "' + tituloAccion + '" o abre el Convertidor.';
+    }
+    st.appendChild(desc);
+
+    var row = document.createElement('div');
+    row.className = 'result-actions';
+
+    var btnElegir = document.createElement('button');
+    btnElegir.type = 'button';
+    btnElegir.className = 'pill';
+    btnElegir.textContent = archivos.length > 0 ? 'Cambiar archivo' : 'Elegir archivo';
+    btnElegir.addEventListener('click', function () {
+      playFeedbackTone(540, 0.09);
+      var fInput = byId('file');
+      if (fInput) fInput.click();
+    });
+
+    var btnConvertidor = document.createElement('button');
+    btnConvertidor.type = 'button';
+    btnConvertidor.className = 'pill';
+    btnConvertidor.textContent = 'Abrir Convertidor';
+    btnConvertidor.addEventListener('click', function () {
+      playFeedbackTone(660, 0.1);
+      abrirConvertidorCentrado();
+    });
+
+    row.appendChild(btnElegir);
+    row.appendChild(btnConvertidor);
+    st.appendChild(row);
+
+    playFeedbackTone(480, 0.09);
+
+    if (panel) {
+      panel.scrollIntoView({
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+        block: 'center'
+      });
+    }
+  };
 
   /**
    * Intenta cargar un File en el flujo principal de FormatoCircle
@@ -44,6 +179,7 @@
 
     if (typeof window.setFiles === 'function') {
       window.setFiles([file]);
+      abrirConvertidorCentrado();
       return;
     }
 
@@ -54,7 +190,7 @@
         dt.items.add(file);
         universalInput.files = dt.files;
         universalInput.dispatchEvent(new Event('change', { bubbles: true }));
-        if (typeof window.openUniversal === 'function') window.openUniversal();
+        abrirConvertidorCentrado();
         return;
       } catch (err) {
         console.warn('No se pudo asignar el archivo al selector universal:', err);
@@ -190,12 +326,36 @@
     });
   }
 
+  function conectarFeedbackAcciones() {
+    var actsEl = byId('acts');
+    if (!actsEl) return;
+    actsEl.addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('button, .act') : null;
+      if (!btn) return;
+      var accionTexto = (btn.textContent || '').trim();
+      var ptEl = byId('pt');
+      var catNombre = ptEl ? (ptEl.textContent || '').trim() : '';
+      var catObj = Array.isArray(window.CATS)
+        ? window.CATS.find(function (c) { return c.n === catNombre; }) || null
+        : null;
+
+      setTimeout(function () {
+        var st = byId('st');
+        var actual = st ? (st.textContent || '').toLowerCase() : '';
+        if (!actual || actual.indexOf('no está disponible') !== -1 || actual.indexOf('no disponible') !== -1) {
+          window.fcFeedbackAccion(accionTexto, catObj);
+        }
+      }, 60);
+    });
+  }
+
   function start() {
     configurarBotonSonido();
     if (typeof window.build === 'function') window.build();
     var actsEl = byId('acts');
     if (actsEl) actsEl.hidden = true;
 
+    conectarFeedbackAcciones();
     registrarAperturaArchivos();
     leerArchivoCompartidoSW();
 
