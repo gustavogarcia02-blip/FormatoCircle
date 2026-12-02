@@ -3,7 +3,6 @@
   'use strict';
 
   var ultimoArchivoCompartible = null;
-  var SOUND_KEY = 'fc_sound_enabled';
   var lastSoundTime = 0;
 
   function byId(id) {
@@ -14,12 +13,7 @@
   }
 
   function isSoundEnabled() {
-    try {
-      var saved = localStorage.getItem(SOUND_KEY);
-      return saved === null ? true : saved === '1';
-    } catch (e) {
-      return true;
-    }
+    return true;
   }
 
   function playFeedbackTone(freq, duration) {
@@ -47,20 +41,6 @@
       osc.start();
       osc.stop(ctx.currentTime + (duration || 0.12));
     } catch (e) {}
-  }
-
-  function setSoundEnabled(enabled) {
-    try {
-      localStorage.setItem(SOUND_KEY, enabled ? '1' : '0');
-    } catch (e) {}
-    var btn = byId('soundBtn');
-    if (btn) {
-      btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-      btn.textContent = enabled ? 'Sonido: ON' : 'Sonido: OFF';
-    }
-    if (enabled) {
-      playFeedbackTone(640, 0.1);
-    }
   }
 
   window.fcIsSoundEnabled = isSoundEnabled;
@@ -316,16 +296,6 @@
     }
   }
 
-  function configurarBotonSonido() {
-    var btn = byId('soundBtn');
-    setSoundEnabled(isSoundEnabled());
-    if (!btn) return;
-    btn.addEventListener('click', function () {
-      var next = !isSoundEnabled();
-      setSoundEnabled(next);
-    });
-  }
-
   function conectarFeedbackAcciones() {
     var actsEl = byId('acts');
     if (!actsEl) return;
@@ -350,7 +320,6 @@
   }
 
   function start() {
-    configurarBotonSonido();
     if (typeof window.build === 'function') window.build();
     var actsEl = byId('acts');
     if (actsEl) actsEl.hidden = true;
