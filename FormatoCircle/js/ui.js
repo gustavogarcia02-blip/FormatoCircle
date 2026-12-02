@@ -98,6 +98,17 @@
     ring.classList.add('pulse-wave');
   }
 
+  function applyDynamicColor(hexColor) {
+    var color = hexColor || '#2f6fde';
+    try {
+      document.documentElement.style.setProperty('--active-accent', color);
+      var metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', color);
+      }
+    } catch (e) {}
+  }
+
   function arc(index, total) {
     var count = Math.max(Number(total) || 1, 1);
     var step = 360 / count;
@@ -131,8 +142,9 @@
       (!document.documentElement.dataset.theme &&
         window.matchMedia &&
         window.matchMedia('(prefers-color-scheme: dark)').matches);
-    btn.textContent = isDark ? '☀️ Tema' : '🌙 Tema';
+    btn.textContent = isDark ? '☀️' : '🌙';
     btn.setAttribute('aria-label', isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro');
+    btn.setAttribute('title', isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro');
   }
 
   function syncConverterInputs(list) {
@@ -275,6 +287,7 @@
 
   function closeActions() {
     cur = null;
+    applyDynamicColor('#2f6fde');
     if ($('acts')) {
       $('acts').hidden = true;
       $('acts').innerHTML = '';
@@ -302,6 +315,7 @@
       return;
     }
     cur = next;
+    applyDynamicColor(cur.c || '#2f6fde');
 
     document.querySelectorAll('.sec').forEach(function (g) {
       var active = g.id === 's-' + id;
