@@ -1,27 +1,169 @@
-Actúa como un arquitecto de software, diseñador de interacciones (UI/motion) y desarrollador full-stack especializado en aplicaciones web y sistemas modulares, dinámicos y adaptables.
+(function () {
+  'use strict';
 
-Quiero construir, mejorar o modularizar un aplicativo web o sistema **dinámico que se adapte** automáticamente al contexto de uso, con una interfaz creativa, fluida y sensorial:
-- **Dispositivo y pantalla:** adaptándose con fluidez a móvil, tablet y escritorio (diseño responsive, accesibilidad con teclado y atributos `aria-*`, áreas seguras y soporte PWA instalable cuando aplique).
-- **Entradas, datos y flujos:** detectando en tiempo real el tipo o formato de entrada (documentos, imágenes, audio, video, archivos comprimidos o enlaces/URLs), la cantidad de elementos o la selección del usuario para mostrar únicamente las vistas, acciones, reglas u opciones compatibles.
-- **Movimiento, creatividad y sonido interactivo:** incorporando microinteracciones visuales creativas y elegantes al mover, pasar el cursor o tocar (transiciones suaves, resplandor/pulso sutil, estados activos claros y respeto por `prefers-reduced-motion`) acompañadas de sonidos suaves y armónicos generados al interactuar o moverse (con opción de silenciar/activar y sin saturar en movimientos rápidos).
-- **Preferencias y entorno:** respondiendo con fluidez a cambios de tema o paleta, persistencia segura de preferencias y disponibilidad de módulos o servicios.
+  var currentFiles = [];
 
-### Reglas de arquitectura y entrega
-1. **Arquitectura modular y extensible:**
-   - Separa claramente datos/configuración, estado, interfaz (UI), lógica de negocio y módulos o complementos independientes.
-   - Permite agregar, activar o desactivar módulos sin tener que reescribir el núcleo ni duplicar eventos o responsabilidades.
-2. **Adaptabilidad y resiliencia:**
-   - Ajusta en tiempo real las opciones disponibles, vistas, reglas, validaciones y mensajes según lo que el usuario haga o seleccione.
-   - Comprueba dependencias antes de invocarlas, conserva preferencias de forma segura y maneja errores con mensajes claros sin bloquear la interfaz.
-3. **Forma de entrega:**
-   - Si es un proyecto o módulo nuevo, comienza con una breve estructura de carpetas y archivos.
-   - Entrega código completo, limpio y sin errores de sintaxis, indicando la ruta/nombre exacto de cada archivo y explicando brevemente cómo se conectan las piezas.
-   - Si envío código existente para revisar o corregir, indica primero qué fallos o riesgos encontraste y luego entrega la versión corregida completa.
+  function byId(id) {
+    return document.getElementById(id);
+  }
 
-### Datos de mi proyecto
-- **Nombre del aplicativo o sistema:** [ESCRIBE EL NOMBRE]
-- **Objetivo principal:** [DESCRIBE QUÉ HACE Y QUÉ PROBLEMA RESUELVE]
-- **Cómo debe adaptarse:** [EJ. según tipo de archivo/dato, móvil/PC, tema claro/oscuro, reglas o pasos del flujo]
-- **Estilo visual, movimiento y sonido:** [EJ. transiciones suaves, brillo al tocar, notas o pulsos sutiles al mover/seleccionar, botón de mute]
-- **Tecnologías preferidas:** [EJ. HTML/CSS/JS modular + PWA / React / Next.js / Node / Python]
-- **Archivos o módulos involucrados:** [EJ. index.html, css/styles.css, js/main.js, js/ui.js, converters/documents.js]
+  function getExt(file) {
+    if (!file || !file.name) return '';
+    if (typeof window.fcGetExtension === 'function') {
+      return window.fcGetExtension(file);
+    }
+    var idx = file.name.lastIndexOf('.');
+    return idx > -1 ? file.name.slice(idx + 1).toLowerCase() : '';
+  }
+
+  function populateFormats(fileList) {
+    var select = byId('targetFormat');
+    var btn = byId('convertUniversal');
+    var status = byId('universalStatus');
+    if (!select || !btn) return;
+
+    select.innerHTML = '';
+
+    if (!fileList || !fileList.length) {
+      var optEmpty = document.createElement('option');
+      optEmpty.value = '';
+      optEmpty.textContent = 'Primero selecciona un archivo';
+      select.appendChild(optEmpty);
+      btn.disabled = true;
+      if (status) status.textContent = 'Formatos disponibles según el tipo de archivo.';
+      return;
+    }
+
+    var ext = getExt(fileList[0]);
+    var map = window.FC_FORMATS_BY_EXT || {};
+    var options = map[ext] || [
+      { value: 'txt', label: 'Texto (.txt)' },
+      { value: 'pdf', label: 'PDF (.pdf)' }
+    ];
+
+    options.forEach(function (item) {
+      var opt = document.createElement('option');
+      opt.value = item.value;
+      opt.textContent = item.label;
+      select.appendChild(opt);
+    });
+
+    if (select.options.length > 0) {
+      select.selectedIndex = 0;
+    }
+    btn.disabled = false;
+
+    if (status) {
+      status.className = 'status show';
+      status.textContent = fileList.length > 1
+        ? fileList.length + ' archivos listos (base .' + (ext || 'archivo') + '). Selecciona el formato y convierte.'
+        : 'Archivo "' + fileList[0].name + '" listo. Formato sugerido: ' + select.options[0].textContent + '.';
+    }
+  }
+
+  function syncFiles(list, preferredTarget) {
+    currentFiles = Array.prototype.slice.call(list || []);
+    populateFormats(currentFiles);
+
+    var select = byId('targetFormat');
+    if (preferredTarget && select) {
+      for (var i = 0; i < select.options.length; i++) {
+        if (select.options[i].value === preferredTarget) {
+          select.selectedIndex = i;
+          break;
+        }
+      }
+    }
+  }
+
+  async function handleConvertClick() {
+    var select = byId('targetFormat');
+    var status = byId('universalStatus');
+    var btn = byId('convertUniversal');
+
+    if (!currentFiles.length) {
+      if (status) {
+        status.className = 'status show error';
+        status.textContent = 'Selecciona al menos un archivo antes de convertir.';
+      }
+      return;
+    }
+
+    var target = select ? select.value : '';
+    if (!target) {
+      if (status) {
+        status.className = 'status show error';
+        status.textContent = 'Elige un formato de salida válido.';
+      }
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (status) {
+      status.className = 'status show';
+      status.textContent = 'Convirtiendo ' + currentFiles.length + ' archivo(s) a ' + target.toUpperCase() + '...';
+    }
+
+    var okCount = 0;
+    for (var i = 0; i < currentFiles.length; i++) {
+      var file = currentFiles[i];
+      try {
+        if (typeof window.fcConvertirArchivoReal === 'function' && typeof window.fcDescargarBlob === 'function') {
+          var res = await window.fcConvertirArchivoReal(file, target);
+          window.fcDescargarBlob(res.blob, res.fileName);
+          okCount += 1;
+        }
+      } catch (err) {
+        console.warn('Error convirtiendo ' + file.name + ':', err);
+      }
+    }
+
+    if (btn) btn.disabled = false;
+    if (status) {
+      status.className = 'status show' + (okCount ? '' : ' error');
+      status.textContent = okCount
+        ? 'Listo: se convirtieron y descargaron ' + okCount + ' de ' + currentFiles.length + ' archivo(s).'
+        : 'No se pudo completar la conversión. Verifica el formato del archivo.';
+    }
+  }
+
+  window.openUniversal = function () {
+    var sec = byId('universal');
+    var toggle = byId('universalBtn');
+    if (sec) {
+      sec.hidden = false;
+      sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (toggle) toggle.setAttribute('aria-expanded', 'true');
+    populateFormats(currentFiles);
+  };
+
+  window.openConverter = function (toolName, fileList) {
+    var handler = window.H && window.H[toolName];
+    var target = handler && handler.target ? handler.target : null;
+    if (fileList && fileList.length) {
+      syncFiles(fileList, target);
+    }
+    window.openUniversal();
+  };
+
+  window.fcSyncUniversalFiles = function (fileList) {
+    syncFiles(fileList, null);
+  };
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var uInput = byId('universalFile');
+    var cBtn = byId('convertUniversal');
+    if (uInput) {
+      uInput.addEventListener('change', function (e) {
+        syncFiles(e.target.files, null);
+        if (typeof window.setFiles === 'function' && e.target.files && e.target.files.length) {
+          window.setFiles(e.target.files);
+        }
+      });
+    }
+    if (cBtn) {
+      cBtn.addEventListener('click', handleConvertClick);
+    }
+  });
+})();
