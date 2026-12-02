@@ -107,7 +107,7 @@ h1{
   border-color:var(--accent);
   background:color-mix(in srgb,var(--accent) 12%,var(--card));
 }
-.pill:focus-visible,.act:focus-visible,#drop:focus-visible,svg g.sec:focus-visible{
+.pill:focus-visible,.act:focus-visible,#drop:focus-visible{
   outline:3px solid var(--word);
   outline-offset:2px;
 }
@@ -152,8 +152,11 @@ main{
   transform-origin:180px 180px;
   opacity:.92;
 }
+.sec:focus,.sec:focus-visible{
+  outline:none;
+}
 .sec path{
-  transition:filter .2s ease,stroke-width .2s ease;
+  transition:filter .2s ease,stroke-width .2s ease,stroke .2s ease;
   stroke:color-mix(in srgb,var(--card) 35%,transparent);
   stroke-width:1.2;
 }
@@ -162,10 +165,18 @@ main{
   transform:scale(1.035);
   filter:drop-shadow(0 6px 14px rgba(0,0,0,.18));
 }
+.sec:focus-visible path{
+  stroke:#ffffff;
+  stroke-width:2.4;
+}
 .sec.on{
   opacity:1;
   transform:scale(1.05);
   filter:drop-shadow(0 10px 20px rgba(0,0,0,.24));
+}
+.sec.on path{
+  stroke:color-mix(in srgb,#ffffff 75%,transparent);
+  stroke-width:1.8;
 }
 .sec:active{transform:scale(1.015)}
 .sec text{
@@ -268,25 +279,26 @@ main{
   box-shadow:0 10px 20px rgba(0,0,0,.2);
 }
 .act:active{transform:scale(.96)}
-.soon{opacity:.45}
+.soon{opacity:.78}
 .status{
   margin-top:16px;
   padding:12px 14px;
   border-radius:16px;
   background:var(--bg);
-  border:1px solid transparent;
+  border:1px solid var(--line);
   font-size:.88rem;
   display:none;
   overflow-wrap:anywhere;
 }
 .status.show{display:block}
+.status p{margin:6px 0 10px;color:var(--mute)}
 .status.error{
   color:#b42318;
   background:color-mix(in srgb,#d64545 12%,var(--bg));
   border-color:color-mix(in srgb,#d64545 45%,var(--line));
 }
 :root[data-theme="dark"] .status.error{color:#fda29b}
-.status button{margin-top:8px}
+.status button{margin-top:0}
 .rec{
   margin-top:16px;
   display:flex;
@@ -412,7 +424,7 @@ footer{text-align:center;padding:12px 18px 28px;color:var(--mute);font-size:.78r
   main{padding:6px 12px 28px}
   .panel{padding:14px;border-radius:18px}
   .universal-head{flex-direction:column}
-  .sec text{font-size:9.5px}
+  .sec text{font-size:9.2px}
 }
 
 .result-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
