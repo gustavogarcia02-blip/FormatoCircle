@@ -339,10 +339,12 @@
     if (acts) {
       var handlers = typeof window.H === 'object' && window.H ? window.H : {};
       acts.innerHTML = cur.a.map(function (name, i) {
-        var ready = !!handlers[name] || name === 'Enlace multimedia' || name === 'Enlace de archivo';
+        var genericActions = window.FC_GENERIC_ACTIONS || {};
+        var ready = !!handlers[name] || !!genericActions[name] || name === 'Enlace multimedia' || name === 'Enlace de archivo';
         return '<button type="button" class="act' + (ready ? '' : ' soon') +
           '" style="background:' + escapeXml(cur.c || '#2f6fde') + '" data-i="' + i +
-          '" title="' + (ready ? 'Disponible' : 'Selecciona un archivo o abre el Convertidor') + '">' +
+          '" ' + (ready ? '' : 'disabled aria-disabled="true"') +
+          ' title="' + (ready ? 'Disponible' : 'Función no implementada todavía') + '">' +
           escapeXml(name) + '</button>';
       }).join('');
       acts.hidden = false;
