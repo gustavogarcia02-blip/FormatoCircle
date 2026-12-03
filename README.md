@@ -1,12 +1,15 @@
 # FormatoCircle
 
-Convertidor y herramienta PWA para organizar, transformar y compartir archivos (PDF, imágenes, Word, Excel y ZIP) desde el navegador, celular o PC.
+Aplicación web de conversión de archivos. El proyecto se divide en:
 
-- **Aplicación web:** https://formatocircle.vercel.app/
-- **Autor:** GUSTAVO ALONSO GARCIA SILUPU (`@gustavogarcia02-solu`)
-- **Ubicación:** Catacaos, Piura, Perú
+- `FormatoCircle/`: frontend web publicable en GitHub Pages.
+- `FormatoCircle/backend/`: API Docker para conversiones avanzadas con LibreOffice, FFmpeg, Poppler, pypdf, Pillow y Tesseract.
+- `DEPLOYMENT.md`: guía para desplegar el backend en un VPS.
 
-## Características principales
-- Conversión y organización de archivos directamente en el navegador cuando la herramienta lo permite.
-- Acceso rápido desde celular y escritorio (soporte PWA).
-- Enlaces directos para descargar o compartir por WhatsApp, Gmail o el menú nativo del dispositivo.
+## Estado de la integración
+El frontend incluye el cliente de API (`js/backend.js`) y la ventana de conversión puede usar el servidor para las combinaciones habilitadas. Para activar conversiones del VPS, configura `apiUrl` en `FormatoCircle/js/config.js` después de desplegar la API.
+
+No se requiere base de datos para convertir archivos. Las conversiones que no estén implementadas devuelven un error explícito; la aplicación no debe cambiar la extensión para simular una conversión.
+
+Consulta `FormatoCircle/backend/README.md` y `DEPLOYMENT.md` antes de producción.
+
