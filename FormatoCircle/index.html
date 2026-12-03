@@ -8,13 +8,20 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#2f6fde">
 <link rel="stylesheet" href="css/styles.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>if(window.pdfjsLib){window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}</script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body>
 <header>
   <h1><span class="logo"></span>FormatoCircle</h1>
   <div class="tools">
     <button class="pill" id="install" hidden>Instalar app</button>
-    
+    <button class="pill" id="palbtn" aria-label="Paleta de colores">Colores</button>
     <button class="pill" id="theme" aria-label="Cambiar tema">Tema</button>
   </div>
 </header>
@@ -33,7 +40,7 @@
       </div>
       <input type="file" id="file" hidden multiple>
     </div>
-    <p class="hint" style="margin-top:14px">Funciona en PC y celular. Tus archivos se procesan en tu dispositivo, no se suben a ningún servidor.</p>
+    <p class="hint" style="margin-top:14px">Funciona en PC y celular. Procesamiento local y, cuando se requiera, conversión avanzada mediante el servidor seguro.</p>
   </section>
 
   <section class="panel" aria-live="polite">
@@ -46,28 +53,13 @@
   </section>
 </main>
 
-<!-- Librerías de conversión (CDN). Se ejecutan localmente en el navegador. -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script>
-  if (window.pdfjsLib) {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  }
-</script>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-<script src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
-<script src="https://unpkg.com/docx@8.5.0/dist/index.umd.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-
-<!-- Código propio: respetar este orden de carga. -->
+<script src="js/config.js"></script>
+<script src="js/backend.js"></script>
 <script src="js/data.js"></script>
-<script src="converters/utils.js"></script>
-<script src="converters/zip.js"></script>
-<script src="converters/pdf.js"></script>
-<script src="converters/imagenes.js"></script>
+<script src="js/converters/utils.js"></script>
+<script src="js/converters/zip.js"></script>
+<script src="js/converters/pdf.js"></script>
+<script src="js/converters/imagenes.js"></script>
 <script src="js/universal.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
