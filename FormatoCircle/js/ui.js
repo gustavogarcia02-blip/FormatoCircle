@@ -339,12 +339,10 @@
     if (acts) {
       var handlers = typeof window.H === 'object' && window.H ? window.H : {};
       acts.innerHTML = cur.a.map(function (name, i) {
-        var genericActions = window.FC_GENERIC_ACTIONS || {};
-        var ready = !!handlers[name] || !!genericActions[name] || name === 'Enlace multimedia' || name === 'Enlace de archivo';
+        var ready = !!handlers[name] || name === 'Enlace multimedia' || name === 'Enlace de archivo';
         return '<button type="button" class="act' + (ready ? '' : ' soon') +
           '" style="background:' + escapeXml(cur.c || '#2f6fde') + '" data-i="' + i +
-          '" ' + (ready ? '' : 'disabled aria-disabled="true"') +
-          ' title="' + (ready ? 'Disponible' : 'Función no implementada todavía') + '">' +
+          '" title="' + (ready ? 'Disponible' : 'Selecciona un archivo o abre el Convertidor') + '">' +
           escapeXml(name) + '</button>';
       }).join('');
       acts.hidden = false;
@@ -369,12 +367,6 @@
 
     syncConverterInputs(files);
 
-    if (files.length >= 4 && typeof window.fcProcesarLoteRapido === 'function') {
-      if ($('dropT')) $('dropT').textContent = files.length + ' archivos';
-      if ($('dropS')) $('dropS').textContent = 'Convirtiendo y descargando...';
-      window.fcProcesarLoteRapido(files);
-      return;
-    }
 
     var f = files[0];
     var ext = typeof window.fcGetExtension === 'function'
