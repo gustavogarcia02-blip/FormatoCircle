@@ -16,8 +16,19 @@
     jpeg: ['JPG a PNG', 'Imagen a PDF'],
     png: ['PNG a JPG', 'Imagen a PDF'],
     webp: ['WEBP a JPG', 'Imagen a PDF'],
-    bmp: ['BMP a JPG', 'Imagen a PDF']
+    bmp: ['BMP a JPG', 'Imagen a PDF'],
+    zip: ['Extraer ZIP']
   };
+
+  var genericTargets = {
+    'Word a PDF': 'pdf', 'Word a TXT': 'txt', 'Word a HTML': 'html',
+    'Excel a PDF': 'pdf', 'Excel a CSV': 'csv', 'Excel a JSON': 'json', 'Excel a HTML': 'html',
+    'CSV a Excel': 'xlsx', 'JPG a PNG': 'png', 'PNG a JPG': 'jpg',
+    'BMP a JPG': 'jpg', 'WEBP a JPG': 'jpg', 'Imagen a PDF': 'pdf',
+    'PDF a TXT': 'txt'
+  };
+
+  window.FC_GENERIC_ACTIONS = genericTargets;
 
   var outputTypes = {
     'PDF a TXT': 'TXT',
@@ -177,10 +188,10 @@
       if (chosen.length) {
         var ext = getExt(chosen[0]);
         options = (universalMap[ext] || []).filter(function (n) {
-          return typeof handlers[n] === 'function';
+          return typeof handlers[n] === 'function' || !!genericTargets[n];
         });
       }
-    } else if (activeAction && typeof handlers[activeAction] === 'function') {
+    } else if (activeAction && (typeof handlers[activeAction] === 'function' || genericTargets[activeAction])) {
       options = [activeAction];
     }
 
@@ -253,11 +264,24 @@
     status.textContent = 'Procesando ' + chosen.length + ' archivo(s)…';
 
     try {
-      var outputs = await handlers[action](chosen, {
+      var progressOptions = {
         onProgress: function (pct, msg) {
           status.textContent = msg || ('Procesando… ' + (pct || 0) + '%');
         }
-      });
+      };
+      var outputs;
+      if (typeof handlers[action] === 'function') {
+        outputs = await handlers[action](chosen, progressOptions);
+      } else if (genericTargets[action] && typeof window.fcConvertirArchivoReal === 'function') {
+        outputs = [];
+        for (var fileIndex = 0; fileIndex < chosen.length; fileIndex++) {
+          var converted = await window.fcConvertirArchivoReal(chosen[fileIndex], genericTargets[action]);
+          if (converted && converted.blob) outputs.push({ b: converted.blob, n: converted.fileName });
+          progressOptions.onProgress(Math.round(((fileIndex + 1) / chosen.length) * 100), 'Procesando ' + (fileIndex + 1) + ' de ' + chosen.length + '…');
+        }
+      } else {
+        throw new Error('Esta herramienta todavía no está disponible para este formato.');
+      }
 
       if (!Array.isArray(outputs) || !outputs.length) {
         throw new Error('No se generaron archivos.');
