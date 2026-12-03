@@ -127,32 +127,5 @@
     return [{ b: zipBlob, n: 'archivos.zip' }];
   };
 
-
-
-  H['Extraer ZIP'] = async function (files, opts) {
-    if (!window.JSZip) throw new Error('No se cargó JSZip. Comprueba tu conexión a Internet y recarga la página.');
-    var list = Array.from(files || []);
-    if (!list.length) throw new Error('Selecciona al menos un archivo ZIP.');
-    var outputs = [];
-    for (var i = 0; i < list.length; i++) {
-      var file = list[i];
-      if (!/\.zip$/i.test(file.name || '')) throw new Error('El archivo ' + (file.name || '') + ' no es ZIP.');
-      if (opts && typeof opts.onProgress === 'function') opts.onProgress(Math.round(i / list.length * 90), 'Abriendo ' + file.name + '…');
-      var archive = await window.JSZip.loadAsync(file);
-      var entries = Object.keys(archive.files).filter(function (name) { return !archive.files[name].dir; });
-      if (!entries.length) throw new Error('El ZIP ' + file.name + ' no contiene archivos.');
-      for (var j = 0; j < entries.length; j++) {
-        var entry = archive.files[entries[j]];
-        var safeName = entry.name.replace(/^[/\\]+/, '').replace(/(^|\/)\.\.(?=\/|$)/g, '');
-        if (!safeName) continue;
-        var blob = await entry.async('blob');
-        outputs.push({ b: blob, n: safeName.split('/').pop() || 'archivo_extraido' });
-      }
-    }
-    if (!outputs.length) throw new Error('No se encontraron archivos extraíbles.');
-    if (opts && typeof opts.onProgress === 'function') opts.onProgress(100, 'Extracción completada.');
-    return outputs;
-  };
-
   window.makeZip = makeZip;
 })();
