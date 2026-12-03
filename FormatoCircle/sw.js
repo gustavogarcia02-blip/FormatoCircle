@@ -1,5 +1,5 @@
 /* Service Worker de FormatoCircle (sw.js) */
-const CACHE = 'formatocircle-v2.1';
+const CACHE = 'formatocircle-v3.2.1';
 const SHARED_CACHE = 'fc-shared-temp';
 const CORE = [
   './',
@@ -7,14 +7,12 @@ const CORE = [
   './css/styles.css',
   './js/data.js',
   './js/ui.js',
-  './js/palette.js',
   './js/main.js',
   './js/universal.js',
   './converters/utils.js',
   './converters/zip.js',
   './converters/pdf.js',
   './converters/imagenes.js',
-  './converters/documents.js',
   './manifest.json',
   './icon.svg'
 ];
