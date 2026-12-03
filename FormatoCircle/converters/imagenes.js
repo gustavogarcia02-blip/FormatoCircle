@@ -1,423 +1,411 @@
-/* Herramientas PDF. PDF-Lib, PDF.js, SheetJS y docx se cargan desde CDN. */
+
+/* ==========================================================
+   FORMATO CIRCLE - CONVERSOR DE IMÁGENES
+   JPG | JPEG | PNG | WEBP | BMP
+   Reducción de tamaño y marca de agua
+   Requiere: converters/utils.js
+   ========================================================== */
+
 (function () {
   'use strict';
 
   window.H = window.H || {};
+
   var H = window.H;
 
-  function pdfLib() {
-    if (typeof window.requireLib === 'function') {
-      window.requireLib('PDF-Lib', window.PDFLib);
-    } else if (!window.PDFLib) {
-      throw new Error('No se cargó la librería PDF-Lib.');
+  /* ----------------------------------------------------------
+     CONFIGURACIÓN Y VALIDACIONES
+  ---------------------------------------------------------- */
+
+  var FORMATOS_ADMITIDOS = [
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'bmp'
+  ];
+
+  var MIME_SALIDA = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp'
+  };
+
+  function obtenerArchivos(fs) {
+    var archivos = Array.from(fs || []);
+
+    if (!archivos.length) {
+      throw new Error('Selecciona al menos una imagen.');
+    }
+
+    return archivos;
+  }
+
+  function obtenerExtension(nombre) {
+    var partes = String(nombre || '').toLowerCase().split('.');
+    return partes.length > 1 ? partes.pop() : '';
+  }
+
+  function validarImagen(file) {
+    if (!file || typeof file.arrayBuffer !== 'function') {
+      throw new Error('Se encontró un archivo no válido.');
+    }
+
+    var extension = obtenerExtension(file.name);
+    var tipo = String(file.type || '').toLowerCase();
+
+    if (
+      FORMATOS_ADMITIDOS.indexOf(extension) === -1 &&
+      FORMATOS_ADMITIDOS.indexOf(tipo.replace('image/', '')) === -1
+    ) {
+      if (extension === 'heic' || extension === 'heif') {
+        throw new Error(
+          'El formato HEIC/HEIF necesita una librería especial que todavía no está integrada.'
+        );
+      }
+
+      if (extension === 'tif' || extension === 'tiff') {
+        throw new Error(
+          'El formato TIFF todavía no está habilitado en este convertidor.'
+        );
+      }
+
+      throw new Error(
+        'Formato de imagen no compatible: ' + (file.name || 'archivo')
+      );
     }
   }
 
-  function requirePdfJs() {
-    if (typeof window.requireLib === 'function') {
-      window.requireLib('PDF.js', window.pdfjsLib);
-    } else if (!window.pdfjsLib) {
-      throw new Error('No se cargó la librería PDF.js.');
+  function comprobarDependencias() {
+    if (typeof window.raster !== 'function') {
+      throw new Error(
+        'No se encontró raster(). Revisa converters/utils.js.'
+      );
+    }
+
+    if (typeof window.base !== 'function') {
+      throw new Error(
+        'No se encontró base(). Revisa converters/utils.js.'
+      );
     }
   }
 
-  function requireXlsx() {
-    if (typeof window.requireLib === 'function') {
-      window.requireLib('SheetJS', window.XLSX);
-    } else if (!window.XLSX) {
-      throw new Error('No se cargó la librería SheetJS.');
-    }
-  }
-
-  function requireDocx() {
-    if (typeof window.requireLib === 'function') {
-      window.requireLib('docx', window.docx && window.docx.Document);
-    } else if (!window.docx || !window.docx.Document) {
-      throw new Error('No se cargó la librería docx.');
-    }
-  }
-
-  function ensureFiles(fs, minCount, msg) {
-    var list = Array.isArray(fs) ? fs : Array.prototype.slice.call(fs || []);
-    if (list.length < (minCount || 1)) {
-      throw new Error(msg || 'Selecciona al menos un archivo para continuar.');
-    }
-    return list;
-  }
-
-  function assertHelper(fnName) {
-    if (typeof window[fnName] !== 'function') {
-      throw new Error('Falta la utilidad auxiliar "' + fnName + '" en converters/utils.js.');
-    }
-    return window[fnName];
-  }
-
-  function isPdfFile(file) {
-    return Boolean(file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '')));
-  }
-
-  function reportProgress(opts, pct, msg) {
+  function informar(opts, porcentaje, mensaje) {
     if (opts && typeof opts.onProgress === 'function') {
-      opts.onProgress(Math.max(0, Math.min(100, Math.round(pct))), msg);
+      opts.onProgress(
+        Math.max(0, Math.min(100, Math.round(porcentaje))),
+        mensaje
+      );
     }
   }
 
-  function computeBatchProgress(fileIdx, totalFiles, pageIdx, totalPages, maxPct) {
-    var safePages = Math.max(1, totalPages || 1);
-    var safeFiles = Math.max(1, totalFiles || 1);
-    var pageFraction = Math.max(0, Math.min(1, pageIdx / safePages));
-    var overallFraction = (fileIdx + pageFraction) / safeFiles;
-    return overallFraction * (maxPct || 90);
+  function comprobarBlob(blob, nombre, mimeEsperado) {
+    if (!blob || typeof blob.arrayBuffer !== 'function') {
+      throw new Error(
+        'No se pudo generar el archivo: ' + nombre
+      );
+    }
+
+    if (blob.size === 0) {
+      throw new Error(
+        'El archivo generado está vacío: ' + nombre
+      );
+    }
+
+    if (
+      mimeEsperado &&
+      blob.type &&
+      blob.type.toLowerCase() !== mimeEsperado.toLowerCase()
+    ) {
+      throw new Error(
+        'El navegador no pudo generar el formato solicitado para ' + nombre
+      );
+    }
+
+    return blob;
   }
 
-  function formatPdfPageText(items, pageNum) {
-    var cleanItems = (items || []).filter(function (x) {
-      return x && typeof x.str === 'string' && x.str.trim() !== '';
-    });
-    return '--- Página ' + pageNum + ' ---\n' + cleanItems.map(function (x) { return x.str; }).join(' ');
-  }
+  /* ----------------------------------------------------------
+     CONVERSOR GENERAL DE IMÁGENES
+  ---------------------------------------------------------- */
 
-  H['Imagen a PDF'] = async function (fs, opts) {
-    pdfLib();
-    var rasterFn = assertHelper('raster');
-    var baseFn = assertHelper('base');
-    var files = ensureFiles(fs, 1, 'Selecciona al menos una imagen para crear el PDF.');
-    var doc = await window.PDFLib.PDFDocument.create();
+  function imageConv(type, extension, quality, max, suffix) {
 
-    for (var i = 0; i < files.length; i++) {
-      var f = files[i];
-      reportProgress(
-        opts,
-        Math.round(((i + 1) / files.length) * 80),
-        'Procesando imagen ' + (i + 1) + ' de ' + files.length + '...'
-      );
+    return async function (fs, opts) {
 
-      var img;
-      if (f.type === 'image/png' || /\.png$/i.test(f.name || '')) {
-        var pngBytes = new Uint8Array(await f.arrayBuffer());
-        img = await doc.embedPng(pngBytes);
-      } else {
-        var r = await rasterFn(f, 'image/jpeg', 0.92);
-        var blob = r && r.blob ? r.blob : r;
-        var jpgBytes = new Uint8Array(await blob.arrayBuffer());
-        img = await doc.embedJpg(jpgBytes);
-      }
+      comprobarDependencias();
 
-      var page = doc.addPage([595.28, 841.89]);
-      var scale = Math.min(539 / img.width, 786 / img.height);
-      var w = img.width * scale;
-      var h = img.height * scale;
-      page.drawImage(img, {
-        x: (595.28 - w) / 2,
-        y: (841.89 - h) / 2,
-        width: w,
-        height: h
-      });
-    }
+      var archivos = obtenerArchivos(fs);
+      var resultados = [];
 
-    reportProgress(opts, 95, 'Generando archivo PDF...');
-    var pdfBytes = await doc.save();
-    var outName = (files.length === 1 ? baseFn(files[0]) : 'imagenes') + '.pdf';
-    reportProgress(opts, 100, 'PDF generado.');
-    return [{ b: new Blob([pdfBytes], { type: 'application/pdf' }), n: outName }];
-  };
+      for (var i = 0; i < archivos.length; i++) {
 
-  H['Unir PDF'] = async function (fs, opts) {
-    pdfLib();
-    var files = ensureFiles(fs, 2, 'Selecciona dos o más archivos PDF.');
-    var out = await window.PDFLib.PDFDocument.create();
+        var archivo = archivos[i];
 
-    for (var i = 0; i < files.length; i++) {
-      var f = files[i];
-      if (!isPdfFile(f)) {
-        throw new Error('Todos los archivos deben ser PDF. Revisa: ' + (f.name || 'archivo'));
-      }
-      reportProgress(
-        opts,
-        Math.round(((i + 1) / files.length) * 85),
-        'Uniendo PDF ' + (i + 1) + ' de ' + files.length + '...'
-      );
-      var src = await window.PDFLib.PDFDocument.load(await f.arrayBuffer());
-      var pages = await out.copyPages(src, src.getPageIndices());
-      pages.forEach(function (pg) { out.addPage(pg); });
-    }
+        validarImagen(archivo);
 
-    var mergedBytes = await out.save();
-    reportProgress(opts, 100, 'PDFs unidos.');
-    return [{ b: new Blob([mergedBytes], { type: 'application/pdf' }), n: 'PDF-unidos.pdf' }];
-  };
-
-  H['Dividir PDF'] = async function (fs, opts) {
-    pdfLib();
-    var baseFn = assertHelper('base');
-    var files = ensureFiles(fs, 1, 'Selecciona al menos un archivo PDF para dividir.');
-    var out = [];
-
-    for (var fIdx = 0; fIdx < files.length; fIdx++) {
-      var f = files[fIdx];
-      if (!isPdfFile(f)) {
-        throw new Error('El archivo "' + (f.name || 'seleccionado') + '" no es un PDF válido.');
-      }
-      var src = await window.PDFLib.PDFDocument.load(await f.arrayBuffer());
-      var pageCount = src.getPageCount();
-
-      for (var i = 0; i < pageCount; i++) {
-        reportProgress(
+        informar(
           opts,
-          computeBatchProgress(fIdx, files.length, i + 1, pageCount, 90),
-          'Extrayendo página ' + (i + 1) + ' de ' + pageCount + ' (' + f.name + ')...'
+          (i / archivos.length) * 90,
+          'Convirtiendo imagen ' + (i + 1) +
+          ' de ' + archivos.length + ': ' + archivo.name
         );
-        var one = await window.PDFLib.PDFDocument.create();
-        var pages = await one.copyPages(src, [i]);
-        one.addPage(pages[0]);
-        out.push({
-          b: new Blob([await one.save()], { type: 'application/pdf' }),
-          n: baseFn(f) + '-pagina-' + (i + 1) + '.pdf'
-        });
-      }
-    }
 
-    reportProgress(opts, 100, 'Páginas extraídas.');
-    return out;
-  };
+        try {
 
-  H['Comprimir PDF'] = async function (fs, opts) {
-    pdfLib();
-    var baseFn = assertHelper('base');
-    var files = ensureFiles(fs, 1, 'Selecciona al menos un archivo PDF para optimizar.');
-    var out = [];
+          var resultado = await window.raster(
+            archivo,
+            type,
+            quality,
+            max || 0
+          );
 
-    for (var i = 0; i < files.length; i++) {
-      var f = files[i];
-      if (!isPdfFile(f)) {
-        throw new Error('El archivo "' + (f.name || 'seleccionado') + '" no es un PDF válido.');
-      }
-      reportProgress(
-        opts,
-        Math.round(((i + 1) / files.length) * 90),
-        'Optimizando "' + f.name + '"...'
-      );
-      var doc = await window.PDFLib.PDFDocument.load(await f.arrayBuffer());
-      var bytes = await doc.save({ useObjectStreams: true, addDefaultPage: false });
-      out.push({
-        b: new Blob([bytes], { type: 'application/pdf' }),
-        n: baseFn(f) + '-optimizado.pdf'
-      });
-    }
+          var blob = resultado && resultado.blob
+            ? resultado.blob
+            : resultado;
 
-    reportProgress(opts, 100, 'PDF optimizado.');
-    return out;
-  };
+          var nombre = window.base(archivo) +
+            (suffix || '') + '.' + extension;
 
-  H['Extraer texto del PDF'] = async function (fs, opts) {
-    requirePdfJs();
-    var baseFn = assertHelper('base');
-    var files = ensureFiles(fs, 1, 'Selecciona al menos un archivo PDF para extraer texto.');
-    var out = [];
+          comprobarBlob(blob, nombre, type);
 
-    for (var fIdx = 0; fIdx < files.length; fIdx++) {
-      var f = files[fIdx];
-      if (!isPdfFile(f)) {
-        throw new Error('El archivo "' + (f.name || 'seleccionado') + '" no es un PDF válido.');
-      }
-      var pdf = await window.pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
-      var txt = [];
-
-      for (var i = 1; i <= pdf.numPages; i++) {
-        reportProgress(
-          opts,
-          computeBatchProgress(fIdx, files.length, i, pdf.numPages, 90),
-          'Leyendo página ' + i + ' de ' + pdf.numPages + ' (' + f.name + ')...'
-        );
-        var page = await pdf.getPage(i);
-        var content = await page.getTextContent();
-        txt.push(formatPdfPageText(content.items, i));
-      }
-
-      out.push({
-        b: new Blob([txt.join('\n\n')], { type: 'text/plain;charset=utf-8' }),
-        n: baseFn(f) + '.txt'
-      });
-    }
-
-    reportProgress(opts, 100, 'Texto extraído.');
-    return out;
-  };
-
-  H['PDF a TXT'] = async function (fs, opts) {
-    return H['Extraer texto del PDF'](fs, opts);
-  };
-
-  H['Frente y reverso en A4'] = async function (fs, opts) {
-    pdfLib();
-    var rasterFn = assertHelper('raster');
-    var files = ensureFiles(fs, 2, 'Selecciona dos imágenes: primero el frente y luego el reverso.');
-    var doc = await window.PDFLib.PDFDocument.create();
-    var page = doc.addPage([595.28, 841.89]);
-
-    for (var i = 0; i < 2; i++) {
-      reportProgress(
-        opts,
-        i === 0 ? 40 : 80,
-        'Colocando ' + (i === 0 ? 'frente' : 'reverso') + ' en hoja A4...'
-      );
-      var r = await rasterFn(files[i], 'image/jpeg', 0.92);
-      var blob = r && r.blob ? r.blob : r;
-      var img = await doc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
-      var scale = Math.min(243 / img.width, 153 / img.height);
-      var w = img.width * scale;
-      var h = img.height * scale;
-      page.drawImage(img, {
-        x: (595.28 - w) / 2,
-        y: 841.89 - (120 + i * 193) - h,
-        width: w,
-        height: h
-      });
-    }
-
-    reportProgress(opts, 100, 'Hoja A4 lista.');
-    return [{ b: new Blob([await doc.save()], { type: 'application/pdf' }), n: 'DNI-frente-reverso-A4.pdf' }];
-  };
-
-  H['PDF a imágenes'] = async function (fs, opts) {
-    requirePdfJs();
-    var cvFn = assertHelper('cv');
-    var baseFn = assertHelper('base');
-    var files = ensureFiles(fs, 1, 'Selecciona al menos un archivo PDF para convertir a imágenes.');
-    var out = [];
-
-    for (var fIdx = 0; fIdx < files.length; fIdx++) {
-      var f = files[fIdx];
-      if (!isPdfFile(f)) {
-        throw new Error('El archivo "' + (f.name || 'seleccionado') + '" no es un PDF válido.');
-      }
-      var pdf = await window.pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
-
-      for (var i = 1; i <= pdf.numPages; i++) {
-        reportProgress(
-          opts,
-          computeBatchProgress(fIdx, files.length, i, pdf.numPages, 90),
-          'Renderizando página ' + i + ' de ' + pdf.numPages + ' (' + f.name + ')...'
-        );
-        var page = await pdf.getPage(i);
-        var vp = page.getViewport({ scale: 1.5 });
-        var c = document.createElement('canvas');
-        c.width = vp.width;
-        c.height = vp.height;
-        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-        out.push({
-          b: await cvFn(c, 'image/png'),
-          n: baseFn(f) + '-pagina-' + i + '.png'
-        });
-      }
-    }
-
-    reportProgress(opts, 100, 'Imágenes generadas.');
-    return out;
-  };
-
-  /* Exportaciones desde PDF: texto recuperable, no OCR ni reconstrucción exacta del diseño. */
-  H['PDF a Excel'] = async function (fs, opts) {
-    requirePdfJs();
-    requireXlsx();
-    var baseFn = assertHelper('base');
-    var files = ensureFiles(fs, 1, 'Selecciona al menos un archivo PDF para exportar a Excel.');
-    var out = [];
-
-    for (var fIdx = 0; fIdx < files.length; fIdx++) {
-      var f = files[fIdx];
-      if (!isPdfFile(f)) {
-        throw new Error('El archivo "' + (f.name || 'seleccionado') + '" no es un PDF válido.');
-      }
-      var pdf = await window.pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
-      var rows = [];
-
-      for (var i = 1; i <= pdf.numPages; i++) {
-        reportProgress(
-          opts,
-          computeBatchProgress(fIdx, files.length, i, pdf.numPages, 90),
-          'Extrayendo filas de página ' + i + ' (' + f.name + ')...'
-        );
-        var page = await pdf.getPage(i);
-        var c = await page.getTextContent();
-        var items = (c.items || [])
-          .filter(function (x) { return x.str && x.str.trim(); })
-          .sort(function (a, b) {
-            return Math.abs(a.transform[5] - b.transform[5]) < 3
-              ? a.transform[4] - b.transform[4]
-              : b.transform[5] - a.transform[5];
+          resultados.push({
+            b: blob,
+            n: nombre
           });
 
-        var grouped = [];
-        items.forEach(function (x) {
-          var y = Math.round(x.transform[5] / 4) * 4;
-          var found = grouped.find(function (r) { return r.y === y; });
-          if (!found) {
-            found = { y: y, cells: [] };
-            grouped.push(found);
-          }
-          found.cells.push({ x: x.transform[4], t: x.str.trim() });
-        });
+        } catch (error) {
 
-        grouped.forEach(function (r) {
-          rows.push(['Página ' + i].concat(
-            r.cells.sort(function (a, b) { return a.x - b.x; }).map(function (z) { return z.t; })
-          ));
-        });
+          throw new Error(
+            'Error al convertir "' +
+            (archivo.name || 'imagen') +
+            '": ' + error.message
+          );
+
+        }
       }
 
-      var wb = window.XLSX.utils.book_new();
-      var ws = window.XLSX.utils.aoa_to_sheet(rows.length ? rows : [['Sin texto recuperable en el PDF']]);
-      window.XLSX.utils.book_append_sheet(wb, ws, 'Texto recuperado');
-      out.push({
-        b: new Blob([window.XLSX.write(wb, { bookType: 'xlsx', type: 'array' })], {
-          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        }),
-        n: baseFn(f) + '-recuperado.xlsx'
-      });
-    }
+      informar(opts, 100, 'Conversión terminada correctamente.');
 
-    reportProgress(opts, 100, 'Excel generado.');
-    return out;
-  };
+      return resultados;
+    };
+  }
 
-  H['PDF a Word'] = async function (fs, opts) {
-    requirePdfJs();
-    requireDocx();
-    var baseFn = assertHelper('base');
-    var files = ensureFiles(fs, 1, 'Selecciona al menos un archivo PDF para exportar a Word.');
-    var out = [];
+  /* ----------------------------------------------------------
+     CONVERSIONES DE FORMATOS
+  ---------------------------------------------------------- */
 
-    for (var fIdx = 0; fIdx < files.length; fIdx++) {
-      var f = files[fIdx];
-      if (!isPdfFile(f)) {
-        throw new Error('El archivo "' + (f.name || 'seleccionado') + '" no es un PDF válido.');
-      }
-      var pdf = await window.pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
-      var paras = [];
+  H['JPG a PNG'] = imageConv(
+    'image/png',
+    'png',
+    1
+  );
 
-      for (var i = 1; i <= pdf.numPages; i++) {
-        reportProgress(
-          opts,
-          computeBatchProgress(fIdx, files.length, i, pdf.numPages, 90),
-          'Construyendo sección de página ' + i + ' (' + f.name + ')...'
+  H['PNG a JPG'] = imageConv(
+    'image/jpeg',
+    'jpg',
+    0.92
+  );
+
+  H['WEBP a JPG'] = imageConv(
+    'image/jpeg',
+    'jpg',
+    0.92
+  );
+
+  H['BMP a JPG'] = imageConv(
+    'image/jpeg',
+    'jpg',
+    0.92
+  );
+
+  /* Alias para archivos JPEG */
+  H['JPEG a PNG'] = imageConv(
+    'image/png',
+    'png',
+    1
+  );
+
+  H['JPG a WEBP'] = imageConv(
+    'image/webp',
+    'webp',
+    0.92
+  );
+
+  H['PNG a WEBP'] = imageConv(
+    'image/webp',
+    'webp',
+    0.92
+  );
+
+  H['WEBP a PNG'] = imageConv(
+    'image/png',
+    'png',
+    1
+  );
+
+  /* ----------------------------------------------------------
+     REDUCIR TAMAÑO DE IMAGEN
+  ---------------------------------------------------------- */
+
+  H['Reducir tamaño'] = async function (fs, opts) {
+
+    comprobarDependencias();
+
+    var archivos = obtenerArchivos(fs);
+    var resultados = [];
+
+    for (var i = 0; i < archivos.length; i++) {
+
+      var archivo = archivos[i];
+
+      validarImagen(archivo);
+
+      informar(
+        opts,
+        (i / archivos.length) * 90,
+        'Comprimiendo imagen ' + (i + 1) +
+        ' de ' + archivos.length + '...'
+      );
+
+      try {
+
+        var resultado = await window.raster(
+          archivo,
+          'image/jpeg',
+          0.65,
+          1600
         );
-        var page = await pdf.getPage(i);
-        var c = await page.getTextContent();
-        var pageText = (c.items || []).map(function (x) { return x.str; }).join(' ');
-        paras.push(new window.docx.Paragraph({ text: 'Página ' + i, bold: true }));
-        paras.push(new window.docx.Paragraph(pageText));
-      }
 
-      var d = new window.docx.Document({ sections: [{ children: paras }] });
-      var blob = await window.docx.Packer.toBlob(d);
-      out.push({
-        b: blob,
-        n: baseFn(f) + '-editable.docx'
-      });
+        var blob = resultado && resultado.blob
+          ? resultado.blob
+          : resultado;
+
+        var nombre = window.base(archivo) + '-comprimido.jpg';
+
+        comprobarBlob(blob, nombre, 'image/jpeg');
+
+        var porcentaje = archivo.size > 0
+          ? Math.round((1 - blob.size / archivo.size) * 100)
+          : 0;
+
+        resultados.push({
+          b: blob,
+          n: nombre,
+          original: archivo.size,
+          comprimido: blob.size,
+          reduccion: porcentaje
+        });
+
+      } catch (error) {
+
+        throw new Error(
+          'No se pudo comprimir "' +
+          archivo.name + '": ' + error.message
+        );
+
+      }
     }
 
-    reportProgress(opts, 100, 'Documento Word generado.');
-    return out;
+    informar(opts, 100, 'Compresión finalizada.');
+
+    return resultados;
   };
+
+  /* ----------------------------------------------------------
+     AGREGAR MARCA DE AGUA
+  ---------------------------------------------------------- */
+
+  H['Agregar marca de agua'] = async function (fs, opts) {
+
+    comprobarDependencias();
+
+    var archivos = obtenerArchivos(fs);
+
+    var texto = opts && opts.watermarkText
+      ? String(opts.watermarkText).trim()
+      : '';
+
+    if (!texto) {
+
+      texto = window.prompt(
+        'Escribe el texto de la marca de agua:',
+        'COPIA'
+      );
+
+    }
+
+    if (texto === null || !String(texto).trim()) {
+      throw new Error('Operación cancelada: no se indicó la marca de agua.');
+    }
+
+    texto = String(texto).trim();
+
+    var resultados = [];
+
+    for (var i = 0; i < archivos.length; i++) {
+
+      var archivo = archivos[i];
+
+      validarImagen(archivo);
+
+      informar(
+        opts,
+        (i / archivos.length) * 90,
+        'Aplicando marca de agua ' +
+        (i + 1) + ' de ' + archivos.length + '...'
+      );
+
+      try {
+
+        var resultado = await window.raster(
+          archivo,
+          'image/jpeg',
+          0.90,
+          0,
+          texto
+        );
+
+        var blob = resultado && resultado.blob
+          ? resultado.blob
+          : resultado;
+
+        var nombre = window.base(archivo) + '-marca.jpg';
+
+        comprobarBlob(blob, nombre, 'image/jpeg');
+
+        resultados.push({
+          b: blob,
+          n: nombre
+        });
+
+      } catch (error) {
+
+        throw new Error(
+          'Error al aplicar la marca de agua a "' +
+          archivo.name + '": ' + error.message
+        );
+
+      }
+    }
+
+    informar(opts, 100, 'Marca de agua aplicada correctamente.');
+
+    return resultados;
+  };
+
+  /* ----------------------------------------------------------
+     INFORMACIÓN DEL MÓDULO
+  ---------------------------------------------------------- */
+
+  H.imagenes = {
+    formatosAdmitidos: FORMATOS_ADMITIDOS.slice(),
+
+    verificar: function (archivo) {
+      validarImagen(archivo);
+      return true;
+    }
+  };
+
 })();
