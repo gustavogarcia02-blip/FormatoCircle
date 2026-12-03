@@ -16,19 +16,8 @@
     jpeg: ['JPG a PNG', 'Imagen a PDF'],
     png: ['PNG a JPG', 'Imagen a PDF'],
     webp: ['WEBP a JPG', 'Imagen a PDF'],
-    bmp: ['BMP a JPG', 'Imagen a PDF'],
-    zip: ['Extraer ZIP']
+    bmp: ['BMP a JPG', 'Imagen a PDF']
   };
-
-  var genericTargets = {
-    'Word a PDF': 'pdf', 'Word a TXT': 'txt', 'Word a HTML': 'html',
-    'Excel a PDF': 'pdf', 'Excel a CSV': 'csv', 'Excel a JSON': 'json', 'Excel a HTML': 'html',
-    'CSV a Excel': 'xlsx', 'JPG a PNG': 'png', 'PNG a JPG': 'jpg',
-    'BMP a JPG': 'jpg', 'WEBP a JPG': 'jpg', 'Imagen a PDF': 'pdf',
-    'PDF a TXT': 'txt'
-  };
-
-  window.FC_GENERIC_ACTIONS = genericTargets;
 
   var outputTypes = {
     'PDF a TXT': 'TXT',
@@ -50,6 +39,25 @@
     'WEBP a JPG': 'JPG',
     'Imagen a PDF': 'PDF'
   };
+
+  var serverActionTargets = {
+    'PDF a TXT': { pdf: 'txt' }, 'PDF a Word': { pdf: 'docx' },
+    'PDF a JPG': { pdf: 'jpg' }, 'PDF a PNG': { pdf: 'png' },
+    'Comprimir PDF': { pdf: 'pdf' }, 'Word a PDF': { doc: 'pdf', docx: 'pdf', odt: 'pdf', rtf: 'pdf' },
+    'Word a TXT': { docx: 'txt', odt: 'txt', rtf: 'txt' },
+    'Excel a PDF': { xls: 'pdf', xlsx: 'pdf', ods: 'pdf', csv: 'pdf' },
+    'Excel a CSV': { xls: 'csv', xlsx: 'csv', ods: 'csv' },
+    'Excel a HTML': { xls: 'html', xlsx: 'html', ods: 'html' },
+    'CSV a Excel': { csv: 'xlsx' }, 'JPG a PNG': { jpg: 'png', jpeg: 'png' },
+    'PNG a JPG': { png: 'jpg' }, 'WEBP a JPG': { webp: 'jpg' },
+    'BMP a JPG': { bmp: 'jpg' }, 'Imagen a PDF': { jpg: 'pdf', jpeg: 'pdf', png: 'pdf', webp: 'pdf', bmp: 'pdf' }
+  };
+
+  function serverTarget(action, file) {
+    var ext = getExt(file);
+    var rule = serverActionTargets[action];
+    return rule && rule[ext] ? rule[ext] : '';
+  }
 
   function getHandlers() {
     return typeof window.H === 'object' && window.H ? window.H : {};
@@ -188,10 +196,10 @@
       if (chosen.length) {
         var ext = getExt(chosen[0]);
         options = (universalMap[ext] || []).filter(function (n) {
-          return typeof handlers[n] === 'function' || !!genericTargets[n];
+          return typeof handlers[n] === 'function' || !!serverTarget(n, chosen[0]);
         });
       }
-    } else if (activeAction && (typeof handlers[activeAction] === 'function' || genericTargets[activeAction])) {
+    } else if (activeAction && chosen.length && (typeof handlers[activeAction] === 'function' || !!serverTarget(activeAction, chosen[0]))) {
       options = [activeAction];
     }
 
@@ -204,7 +212,7 @@
     }
 
     modal.querySelector('#formatNote').textContent = options.length
-      ? 'Las opciones se muestran según el tipo de archivo y las funciones disponibles.'
+      ? 'Se usarán motores locales o el servidor de conversiones, según corresponda.'
       : 'Prueba con PDF, DOCX, XLSX, XLS, CSV, JPG, PNG, WEBP o BMP.';
     updateReady();
   }
@@ -264,23 +272,20 @@
     status.textContent = 'Procesando ' + chosen.length + ' archivo(s)…';
 
     try {
-      var progressOptions = {
-        onProgress: function (pct, msg) {
-          status.textContent = msg || ('Procesando… ' + (pct || 0) + '%');
-        }
-      };
       var outputs;
+      var progress = function (pct, msg) { status.textContent = msg || ('Procesando… ' + (pct || 0) + '%'); };
       if (typeof handlers[action] === 'function') {
-        outputs = await handlers[action](chosen, progressOptions);
-      } else if (genericTargets[action] && typeof window.fcConvertirArchivoReal === 'function') {
+        outputs = await handlers[action](chosen, { onProgress: progress });
+      } else if (typeof window.fcConvertirEnServidor === 'function') {
         outputs = [];
-        for (var fileIndex = 0; fileIndex < chosen.length; fileIndex++) {
-          var converted = await window.fcConvertirArchivoReal(chosen[fileIndex], genericTargets[action]);
-          if (converted && converted.blob) outputs.push({ b: converted.blob, n: converted.fileName });
-          progressOptions.onProgress(Math.round(((fileIndex + 1) / chosen.length) * 100), 'Procesando ' + (fileIndex + 1) + ' de ' + chosen.length + '…');
+        for (var i = 0; i < chosen.length; i++) {
+          var target = serverTarget(action, chosen[i]);
+          if (!target) throw new Error('La combinación ' + action + ' no está disponible para ' + chosen[i].name + '.');
+          var result = await window.fcConvertirEnServidor(chosen[i], target, { onProgress: progress });
+          outputs.push({ b: result.blob, n: result.fileName });
         }
       } else {
-        throw new Error('Esta herramienta todavía no está disponible para este formato.');
+        throw new Error('No hay motor local ni servidor configurado para esta conversión.');
       }
 
       if (!Array.isArray(outputs) || !outputs.length) {
