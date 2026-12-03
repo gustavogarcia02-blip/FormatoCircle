@@ -116,10 +116,23 @@
       }
 
       if (targetOverride === 'csv') {
-        return {
-          blob: new Blob(['\uFEFF' + csvText], { type: 'text/csv;charset=utf-8' }),
-          fileName: stem + '.csv'
-        };
+        return { blob: new Blob(['\uFEFF' + csvText], { type: 'text/csv;charset=utf-8' }), fileName: stem + '.csv' };
+      }
+      if (targetOverride === 'json' && window.XLSX) {
+        var jsonRows = window.XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { defval: '' });
+        return { blob: new Blob([JSON.stringify(jsonRows, null, 2)], { type: 'application/json;charset=utf-8' }), fileName: stem + '.json' };
+      }
+      if (targetOverride === 'html' && window.XLSX) {
+        var htmlTable = window.XLSX.utils.sheet_to_html(wb.Sheets[firstSheet]);
+        var htmlDoc = '<!doctype html><html lang="es"><meta charset="utf-8"><title>' + stem + '</title><body>' + htmlTable + '</body></html>';
+        return { blob: new Blob([htmlDoc], { type: 'text/html;charset=utf-8' }), fileName: stem + '.html' };
+      }
+      if (targetOverride === 'xlsx' && window.XLSX) {
+        var csvBook = window.XLSX.utils.book_new();
+        var csvSheet = window.XLSX.read(csvText, { type: 'string' }).Sheets.Sheet1;
+        window.XLSX.utils.book_append_sheet(csvBook, csvSheet, 'Datos');
+        var xlsxArray = window.XLSX.write(csvBook, { bookType: 'xlsx', type: 'array' });
+        return { blob: new Blob([xlsxArray], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileName: stem + '.xlsx' };
       }
 
       if (window.jspdf && window.jspdf.jsPDF) {
