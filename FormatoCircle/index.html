@@ -1,68 +1,75 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#eef2f6">
-  <meta name="description" content="Convierte y organiza archivos desde tu dispositivo con FormatoCircle.">
-  <title>FormatoCircle</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FormatoCircle</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#2f6fde">
+<link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="FormatoCircle inicio"><span class="logo"></span><span>FormatoCircle</span></a>
-    <nav class="top-actions" aria-label="Opciones">
-      <button class="pill" id="installBtn" hidden>Instalar app</button>
-      <button class="pill" id="paletteBtn">Colores</button>
-      <button class="pill icon-pill" id="themeBtn" aria-label="Cambiar tema">🌙</button>
-    </nav>
-  </header>
-  <main class="layout">
-    <section class="left-column">
-      <div class="wheel-wrap">
-        <svg id="wheel" class="wheel" viewBox="0 0 440 440" role="group" aria-label="Elige una categoría"></svg>
-        <button id="dropZone" class="drop-zone" type="button">
-          <strong id="dropTitle">Suelta tu archivo aquí</strong>
-          <span id="dropSubtitle">o toca para elegirlo</span>
-        </button>
-        <input id="fileInput" type="file" hidden multiple>
-      </div>
-      <p class="privacy-note"><span>🔒</span> Tus archivos se procesan en tu dispositivo. No se suben a nuestros servidores.</p>
-    </section>
-    <section class="panel" aria-live="polite">
-      <div class="panel-head"><span class="eyebrow">CENTRO DE HERRAMIENTAS</span><span id="fileCount" class="count">Sin archivos</span></div>
-      <h1 id="panelTitle">Elige una categoría</h1>
-      <p id="panelDescription">Toca un sector del círculo o suelta un archivo para descubrir las herramientas disponibles.</p>
-      <div id="fileSummary" class="file-summary" hidden></div>
-      <div id="toolGrid" class="tool-grid"></div>
-      <div id="status" class="status" role="status"></div>
-      <div id="recentWrap" class="recent-wrap" hidden><h3>Actividad reciente</h3><div id="recentList"></div></div>
-      <div class="panel-footer"><span>FormatoCircle · Herramientas locales</span><span id="versionLabel">Versión 3.0</span></div>
-    </section>
-  </main>
-  <section class="palette-pop" id="palettePop" hidden>
-    <strong>Color de acento</strong>
-    <div class="swatches"><button data-color="#3978df" aria-label="Azul"></button><button data-color="#7c55d9" aria-label="Violeta"></button><button data-color="#159b72" aria-label="Verde"></button><button data-color="#e18a27" aria-label="Naranja"></button><button data-color="#d94e57" aria-label="Rojo"></button></div>
-  </section>
-  <div class="modal-backdrop" id="modal" hidden>
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <div class="modal-head"><div><span class="eyebrow">PROCESAMIENTO LOCAL</span><h2 id="modalTitle">Herramienta</h2></div><button class="close-btn" id="closeModal" aria-label="Cerrar">✕</button></div>
-      <p id="modalHelp" class="modal-help"></p>
-      <div id="modalOptions" class="modal-options"></div>
-      <div id="modalProgress" class="progress-wrap" hidden><div class="progress-track"><span id="progressBar"></span></div><small id="progressText">Procesando…</small></div>
-      <div id="modalResults" class="results"></div>
-      <div class="modal-actions"><button class="pill" id="cancelModal">Cerrar</button><button class="primary-btn" id="runTool">Procesar archivo</button></div>
-    </section>
+<header>
+  <h1><span class="logo"></span>FormatoCircle</h1>
+  <div class="tools">
+    <button class="pill" id="install" hidden>Instalar app</button>
+    
+    <button class="pill" id="theme" aria-label="Cambiar tema">Tema</button>
   </div>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
-  <script src="js/app.js"></script>
+</header>
+
+<main>
+  <section>
+    <div class="wheel">
+      <svg class="ring" id="ring" viewBox="0 0 360 360" role="group" aria-label="Categorías de formatos"></svg>
+      <svg id="prog" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="bg" cx="50" cy="50" r="45"/>
+        <circle class="fg" id="fg" cx="50" cy="50" r="45"/>
+      </svg>
+      <div id="drop" tabindex="0" role="button" aria-label="Elegir o soltar un archivo">
+        <b id="dropT">Suelta tu archivo aquí</b>
+        <small id="dropS">o toca para elegirlo</small>
+      </div>
+      <input type="file" id="file" hidden multiple>
+    </div>
+    <p class="hint" style="margin-top:14px">Funciona en PC y celular. Tus archivos se procesan en tu dispositivo, no se suben a ningún servidor.</p>
+  </section>
+
+  <section class="panel" aria-live="polite">
+    <h2 id="pt">Elige una categoría</h2>
+    <p id="pd">Toca un sector del círculo o suelta un archivo y te sugerimos qué hacer.</p>
+    <div class="acts" id="acts"></div>
+    <div class="status" id="st"></div>
+    <div class="rec" id="rec" hidden><span>Recientes:</span></div>
+    <div class="pal" id="pal" hidden></div>
+  </section>
+</main>
+
+<!-- Librerías de conversión (CDN). Se ejecutan localmente en el navegador. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+</script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+<script src="https://unpkg.com/docx@8.5.0/dist/index.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<!-- Código propio: respetar este orden de carga. -->
+<script src="js/data.js"></script>
+<script src="converters/utils.js"></script>
+<script src="converters/zip.js"></script>
+<script src="converters/pdf.js"></script>
+<script src="converters/imagenes.js"></script>
+<script src="js/universal.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>
