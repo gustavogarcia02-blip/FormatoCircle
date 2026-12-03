@@ -1,92 +1,58 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>FormatoCircle | Convertidor y herramientas de archivos</title>
-  <meta name="description" content="Convierte, organiza y comparte PDF, imágenes, Word, Excel y ZIP desde tu navegador, celular o PC con FormatoCircle.">
-  <meta name="author" content="GUSTAVO ALONSO G">
-  <meta name="theme-color" content="#2f6fde">
-  <link rel="stylesheet" href="css/styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FormatoCircle</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#2f6fde">
+<link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <header>
-    <h1><span class="logo" aria-hidden="true"></span>FormatoCircle</h1>
-    <nav class="tools" aria-label="Herramientas principales">
-      <button class="pill" id="universalBtn" type="button" aria-controls="universal" aria-expanded="false">Convertidor</button>
-      <button class="pill" id="install" hidden type="button">Instalar app</button>
-      <button class="pill" id="theme" type="button" aria-label="Cambiar a tema oscuro" title="Cambiar a tema oscuro">🌙</button>
-    </nav>
-  </header>
+<header>
+  <h1><span class="logo"></span>FormatoCircle</h1>
+  <div class="tools">
+    <button class="pill" id="install" hidden>Instalar app</button>
+    <button class="pill" id="palbtn" aria-label="Paleta de colores">Colores</button>
+    <button class="pill" id="theme" aria-label="Cambiar tema">Tema</button>
+  </div>
+</header>
 
-  <main id="mainContent">
-    <section aria-label="Selector y zona de carga de archivos">
-      <div class="wheel">
-        <svg class="ring" id="ring" viewBox="0 0 360 360" role="group" aria-label="Categorías de archivos"></svg>
-        <svg id="prog" viewBox="0 0 100 100" aria-hidden="true">
-          <circle class="bg" cx="50" cy="50" r="45"/>
-          <circle class="fg" id="fg" cx="50" cy="50" r="45"/>
-        </svg>
-        <div id="drop" tabindex="0" role="button" aria-label="Elegir o soltar archivos">
-          <b id="dropT">Suelta tu archivo aquí</b>
-          <small id="dropS">o toca para elegirlo</small>
-        </div>
-        <input type="file" id="file" hidden multiple aria-label="Seleccionar archivos">
+<main>
+  <section>
+    <div class="wheel">
+      <svg class="ring" id="ring" viewBox="0 0 360 360" role="group" aria-label="Categorías de formatos"></svg>
+      <svg id="prog" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="bg" cx="50" cy="50" r="45"/>
+        <circle class="fg" id="fg" cx="50" cy="50" r="45"/>
+      </svg>
+      <div id="drop" tabindex="0" role="button" aria-label="Elegir o soltar un archivo">
+        <b id="dropT">Suelta tu archivo aquí</b>
+        <small id="dropS">o toca para elegirlo</small>
       </div>
-      <p class="hint">Tus archivos se procesan en este dispositivo cuando la herramienta lo permite.</p>
-    </section>
+      <input type="file" id="file" hidden multiple>
+    </div>
+    <p class="hint" style="margin-top:14px">Funciona en PC y celular. Tus archivos se procesan en tu dispositivo, no se suben a ningún servidor.</p>
+  </section>
 
-    <section class="panel" id="actionsPanel" aria-label="Herramientas y acciones" aria-live="polite">
-      <h2 id="pt">Elige una categoría</h2>
-      <p id="pd">Toca un sector del círculo o suelta un archivo para ver las herramientas.</p>
-      <div class="acts" id="acts" hidden></div>
-      <div class="status" id="st" role="status"></div>
-      <div class="share-bar" id="shareBar" hidden>
-        <button class="pill" id="btnShareNative" type="button">Compartir archivo</button>
-        <a class="pill" id="btnShareWhatsApp" href="#" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-        <a class="pill" id="btnShareGmail" href="#" target="_blank" rel="noopener noreferrer">Gmail</a>
-      </div>
-      <div class="rec" id="rec" hidden><span>Recientes:</span></div>
-    </section>
+  <section class="panel" aria-live="polite">
+    <h2 id="pt">Elige una categoría</h2>
+    <p id="pd">Toca un sector del círculo o suelta un archivo y te sugerimos qué hacer.</p>
+    <div class="acts" id="acts"></div>
+    <div class="status" id="st"></div>
+    <div class="rec" id="rec" hidden><span>Recientes:</span></div>
+    <div class="pal" id="pal" hidden></div>
+  </section>
+</main>
 
-    <section class="panel universal" id="universal" hidden aria-label="Convertidor universal">
-      <div class="universal-head">
-        <div>
-          <h2>Convertidor universal</h2>
-          <p>Selecciona un archivo y el formato al que deseas convertirlo.</p>
-        </div>
-        <button class="pill" id="closeUniversal" type="button">Cerrar</button>
-      </div>
-      <label class="file-pick">
-        <span>1. Selecciona tu archivo</span>
-        <input id="universalFile" type="file" multiple>
-      </label>
-      <label for="targetFormat">
-        2. Formato de salida
-        <select id="targetFormat">
-          <option value="">Primero selecciona un archivo</option>
-        </select>
-      </label>
-      <button class="primary" id="convertUniversal" type="button" disabled>Convertir archivo</button>
-      <div class="status show" id="universalStatus" role="status">Formatos disponibles según el tipo de archivo.</div>
-    </section>
-  </main>
-
-  <footer>
-    <span>FormatoCircle · GUSTAVO ALONSO G</span>
-  </footer>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js" defer></script>
-  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js" defer></script>
-
-  <script src="js/data.js" defer></script>
-  <script src="js/universal.js" defer></script>
-  <script src="js/ui.js" defer></script>
-  <script src="js/main.js" defer></script>
+<script src="js/data.js"></script>
+<script src="js/converters/utils.js"></script>
+<script src="js/converters/zip.js"></script>
+<script src="js/converters/pdf.js"></script>
+<script src="js/converters/imagenes.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/palette.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>
